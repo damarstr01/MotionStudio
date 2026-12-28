@@ -1,11 +1,18 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const os = require('node:os');
 
 const APP_DIR = 'MotionStudio';
 const projectsDir = () => path.join(app.getPath('userData'), APP_DIR, 'Projects');
 const skillRoots = () => [path.join(__dirname, '..', 'skills'), path.join(__dirname, '..', 'skill')];
+const aiSettingsFile = () => path.join(app.getPath('userData'), APP_DIR, 'ai-settings.json');
+const AI_PROVIDERS = [
+  { id: 'openai', label: 'OpenAI / ChatGPT API', endpoint: 'https://api.openai.com/v1/responses', dashboard: 'https://platform.openai.com/api-keys' },
+  { id: 'anthropic', label: 'Anthropic / Claude API', endpoint: 'https://api.anthropic.com/v1/messages', dashboard: 'https://console.anthropic.com/settings/keys' },
+  { id: 'gemini', label: 'Google Gemini API', endpoint: 'https://generativelanguage.googleapis.com/v1beta/interactions', dashboard: 'https://aistudio.google.com/app/apikey' }
+];
 let mainWindow;
 let currentProject = null;
 let renderProcess = null;
@@ -21,6 +28,8 @@ function freshProject() {
     id,
     name: 'Proyek baru',
     status: 'Draft',
+    revisionNumber: 0,
+    revisions: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     assets: [],
@@ -181,6 +190,195 @@ ipcMain.handle('skills:list', async () => {
   return [...unique.values()].sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 });
 
+ipcMain.handle('skills:read', async (_event, relativePath) => {
+  const content = await getSkillText(relativePath);
+  if (!content) throw new Error('Skill tidak ditemukan atau tidak bisa dibaca.');
+  return content;
+});
+
+function readGpuStats() {
+  if (process.platform !== 'win32') return Promise.resolve(null);
+  return new Promise(resolve => {
+    const command = "$ErrorActionPreference='SilentlyContinue'; $g=Get-CimInstance Win32_VideoController | Select-Object -First 1 Name,AdapterRAM; $d=$null; $s=$null; try { $c=Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage','\\GPU Adapter Memory(*)\\Shared Usage' -ErrorAction Stop; $d=($c.CounterSamples | Where-Object {$_.Path -match 'Dedicated Usage'} | Measure-Object -Property CookedValue -Sum).Sum; $s=($c.CounterSamples | Where-Object {$_.Path -match 'Shared Usage'} | Measure-Object -Property CookedValue -Sum).Sum } catch {}; [pscustomobject]@{name=$g.Name; dedicatedTotal=$g.AdapterRAM; dedicatedUsed=$d; sharedUsed=$s} | ConvertTo-Json -Compress";
+    let output = '';
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true });
+    const timeout = setTimeout(() => child.kill(), 5000);
+    child.stdout.on('data', chunk => { output += chunk.toString(); });
+    child.on('error', () => { clearTimeout(timeout); resolve(null); });
+    child.on('close', () => {
+      clearTimeout(timeout);
+      try { resolve(JSON.parse(output.trim())); } catch { resolve(null); }
+    });
+  });
+}
+
+ipcMain.handle('system:stats', async () => {
+  let disk = null;
+  try {
+    const stats = await fs.statfs(projectsDir());
+    disk = { free: Number(stats.bavail) * Number(stats.bsize), total: Number(stats.blocks) * Number(stats.bsize) };
+  } catch {}
+  return { memory: { free: os.freemem(), total: os.totalmem() }, disk, gpu: await readGpuStats() };
+});
+
+async function readAiStore() {
+  try { return JSON.parse(await fs.readFile(aiSettingsFile(), 'utf8')); }
+  catch { return { activeProvider: 'gemini', providers: {} }; }
+}
+
+ipcMain.handle('ai:settings:get', async () => {
+  const store = await readAiStore();
+  return {
+    activeProvider: AI_PROVIDERS.some(item => item.id === store.activeProvider) ? store.activeProvider : 'gemini',
+    providers: AI_PROVIDERS.map(item => {
+      const saved = store.providers?.[item.id] || {};
+      return { id: item.id, label: item.label, dashboard: item.dashboard, model: saved.model || '', configured: Boolean(saved.encryptedKey), usage: saved.usage || { requests: 0, inputTokens: 0, outputTokens: 0, lastAt: null } };
+    })
+  };
+});
+
+ipcMain.handle('ai:dashboard', async (_event, providerId) => {
+  const provider = AI_PROVIDERS.find(item => item.id === providerId);
+  if (!provider) throw new Error('Penyedia AI tidak dikenal.');
+  await shell.openExternal(provider.dashboard);
+  return true;
+});
+
+ipcMain.handle('ai:settings:save', async (_event, input) => {
+  const store = await readAiStore();
+  if (!store.providers) store.providers = {};
+  const activeProvider = String(input?.activeProvider || '');
+  if (!AI_PROVIDERS.some(item => item.id === activeProvider)) throw new Error('Penyedia AI tidak dikenal.');
+  for (const item of AI_PROVIDERS) {
+    const incoming = input?.providers?.[item.id] || {};
+    const saved = store.providers[item.id] || {};
+    saved.model = String(incoming.model || '').trim().slice(0, 160);
+    if (incoming.clearKey) saved.encryptedKey = null;
+    else if (String(incoming.apiKey || '').trim()) {
+      if (!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('Penyimpanan terenkripsi Windows belum tersedia. API key tidak disimpan.');
+      const encrypted = await safeStorage.encryptStringAsync(String(incoming.apiKey).trim());
+      saved.encryptedKey = Buffer.from(encrypted).toString('base64');
+    }
+    store.providers[item.id] = saved;
+  }
+  store.activeProvider = activeProvider;
+  await fs.mkdir(path.dirname(aiSettingsFile()), { recursive: true });
+  await fs.writeFile(aiSettingsFile(), JSON.stringify(store, null, 2), 'utf8');
+  return { activeProvider, providers: AI_PROVIDERS.map(item => ({ id: item.id, label: item.label, dashboard: item.dashboard, model: store.providers[item.id]?.model || '', configured: Boolean(store.providers[item.id]?.encryptedKey), usage: store.providers[item.id]?.usage || { requests: 0, inputTokens: 0, outputTokens: 0, lastAt: null } })) };
+});
+
+async function getSkillText(relativePath) {
+  const normalized = String(relativePath || '').replace(/\\/g, '/');
+  for (const root of skillRoots()) {
+    const label = path.basename(root);
+    if (!normalized.toLowerCase().startsWith(`${label.toLowerCase()}/`)) continue;
+    const candidate = path.resolve(root, ...normalized.slice(label.length + 1).split('/'));
+    if (!candidate.toLowerCase().endsWith(`${path.sep}skill.md`.toLowerCase())) continue;
+    if (!candidate.startsWith(path.resolve(root) + path.sep)) continue;
+    try { return (await fs.readFile(candidate, 'utf8')).slice(0, 12000); } catch { return ''; }
+  }
+  return '';
+}
+
+async function callAiProvider(providerId, key, model, conversation, instructions) {
+  const provider = AI_PROVIDERS.find(item => item.id === providerId);
+  if (!provider) throw new Error('Penyedia AI tidak dikenal.');
+  const headers = { 'Content-Type': 'application/json' };
+  let body;
+  if (providerId === 'openai') {
+    headers.Authorization = `Bearer ${key}`;
+    body = { model, instructions, input: conversation, store: false, max_output_tokens: 900 };
+  } else if (providerId === 'anthropic') {
+    headers['x-api-key'] = key;
+    headers['anthropic-version'] = '2023-06-01';
+    body = { model, max_tokens: 900, system: instructions, messages: [{ role: 'user', content: conversation }] };
+  } else {
+    headers['x-goog-api-key'] = key;
+    body = { model, input: conversation, system_instruction: instructions, store: false, generation_config: { max_output_tokens: 900 } };
+  }
+  const response = await fetch(provider.endpoint, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data.error?.message || data.error?.type || data.message || `HTTP ${response.status}`;
+    throw new Error(`API ${provider.label}: ${String(message).slice(0, 400)}`);
+  }
+  let text = '';
+  let usage = { inputTokens: 0, outputTokens: 0 };
+  if (providerId === 'openai') {
+    text = data.output_text || (data.output || []).flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('\n');
+    usage = { inputTokens: Number(data.usage?.input_tokens) || 0, outputTokens: Number(data.usage?.output_tokens) || 0 };
+  } else if (providerId === 'anthropic') {
+    text = (data.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
+    usage = { inputTokens: Number(data.usage?.input_tokens) || 0, outputTokens: Number(data.usage?.output_tokens) || 0 };
+  } else {
+    text = data.output_text || (data.steps || []).filter(step => step.type === 'model_output').flatMap(step => step.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
+    usage = { inputTokens: Number(data.usage?.total_input_tokens) || 0, outputTokens: Number(data.usage?.total_output_tokens) || 0 };
+  }
+  if (!text) throw new Error('Respons API tidak berisi teks. Periksa model dan jenis API yang dipilih.');
+  return { text, usage };
+}
+
+ipcMain.handle('ai:chat', async (_event, input) => {
+  const store = await readAiStore();
+  if (!store.providers) store.providers = {};
+  const fallbackId = AI_PROVIDERS.some(item => item.id === input?.providerId) ? input.providerId : store.activeProvider;
+  const requestedIds = [...new Set(Array.isArray(input?.providerIds) ? input.providerIds.filter(id => AI_PROVIDERS.some(item => item.id === id)) : [fallbackId])].slice(0, 3);
+  if (!requestedIds.length) throw new Error('Pilih setidaknya satu penyedia API.');
+  const prompt = String(input?.prompt || '').trim().slice(0, 12000);
+  if (!prompt) throw new Error('Tulis instruksi terlebih dahulu.');
+  const history = (Array.isArray(input?.history) ? input.history : []).filter(item => ['local', 'ai'].includes(item.role) && item.text).slice(-12);
+  const historyText = history.map(item => `${item.role === 'ai' ? 'Assistant' : 'User'}: ${String(item.text).slice(0, 4000)}`).join('\n');
+  const project = input?.project || {};
+  const projectText = `\nPROJECT: ${String(project.name || '').slice(0, 100)}; preset=${String(project.preset || '')}; status=${String(project.status || '')}; assets=${(project.assets || []).slice(0, 40).map(asset => `${asset.kind}:${String(asset.name).slice(0, 100)}`).join(', ')}`;
+  const selected = [...new Set(Array.isArray(input?.skillPaths) ? input.skillPaths : [])].slice(0, 3);
+  const skillText = [];
+  for (const skillPath of selected) {
+    const content = await getSkillText(skillPath);
+    if (content) skillText.push(`\nSKILL REFERENCE (${skillPath}):\n${content}`);
+  }
+  const instructions = 'You are Motion Studio, an assistant for a local motion-graphics video editor. Do not execute code or claim that you changed files. Propose only one supported preset: lyric-collage, zoom-fade, no-sideways, or null if the request needs features not implemented. Return only valid JSON with fields reply (short Indonesian explanation), preset (one enum or null), and summary (short revision title). Ask for clarification in reply if needed; set preset null in that case.';
+  const conversation = `${historyText}\n${projectText}\n${skillText.join('\n')}\nUSER REQUEST: ${prompt}`.slice(-48000);
+  const presets = new Set(['lyric-collage', 'zoom-fade', 'no-sideways']);
+  const results = await Promise.all(requestedIds.map(async providerId => {
+    try {
+      const saved = store.providers?.[providerId] || {};
+      if (!saved.encryptedKey) throw new Error('API key belum disimpan.');
+      if (!saved.model) throw new Error('Model ID belum diisi.');
+      const decrypted = await safeStorage.decryptStringAsync(Buffer.from(saved.encryptedKey, 'base64'));
+      const result = await callAiProvider(providerId, decrypted.result, saved.model, conversation, instructions);
+      const usage = saved.usage || { requests: 0, inputTokens: 0, outputTokens: 0, lastAt: null };
+      usage.requests = (Number(usage.requests) || 0) + 1;
+      usage.inputTokens = (Number(usage.inputTokens) || 0) + result.usage.inputTokens;
+      usage.outputTokens = (Number(usage.outputTokens) || 0) + result.usage.outputTokens;
+      usage.lastAt = new Date().toISOString();
+      store.providers[providerId] = { ...saved, usage };
+      let parsed = null;
+      try { const match = result.text.match(/\{[\s\S]*\}/); if (match) parsed = JSON.parse(match[0]); } catch {}
+      return { providerId, reply: String(parsed?.reply || result.text).slice(0, 5000), proposal: presets.has(parsed?.preset) ? { preset: parsed.preset, summary: String(parsed.summary || parsed.preset).slice(0, 300) } : null, usage: { requests: usage.requests, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, lastAt: usage.lastAt }, requestUsage: result.usage };
+    } catch (error) { return { providerId, error: String(error.message || error).slice(0, 500) }; }
+  }));
+  await fs.writeFile(aiSettingsFile(), JSON.stringify(store, null, 2), 'utf8');
+  if (results.every(result => result.error)) throw new Error(results.map(result => `${result.providerId}: ${result.error}`).join(' · '));
+  return { responses: results };
+});
+
+ipcMain.handle('ai:test', async (_event, providerId) => {
+  const store = await readAiStore();
+  const saved = store.providers?.[providerId] || {};
+  if (!AI_PROVIDERS.some(item => item.id === providerId)) throw new Error('Penyedia AI tidak dikenal.');
+  if (!saved.encryptedKey || !saved.model) throw new Error('Simpan API key dan model ID terlebih dahulu.');
+  const decrypted = await safeStorage.decryptStringAsync(Buffer.from(saved.encryptedKey, 'base64'));
+  const response = await callAiProvider(providerId, decrypted.result, saved.model, 'Balas hanya dengan: Motion Studio tersambung.', 'Balas singkat dengan frasa yang diminta.');
+  const usage = saved.usage || { requests: 0, inputTokens: 0, outputTokens: 0, lastAt: null };
+  usage.requests = (Number(usage.requests) || 0) + 1;
+  usage.inputTokens = (Number(usage.inputTokens) || 0) + response.usage.inputTokens;
+  usage.outputTokens = (Number(usage.outputTokens) || 0) + response.usage.outputTokens;
+  usage.lastAt = new Date().toISOString();
+  store.providers[providerId] = { ...saved, usage };
+  await fs.writeFile(aiSettingsFile(), JSON.stringify(store, null, 2), 'utf8');
+  return { success: true, text: response.text.slice(0, 160), usage };
+});
+
 ipcMain.handle('projects:list', async () => {
   const dirs = await fs.readdir(projectsDir(), { withFileTypes: true });
   const items = [];
@@ -190,6 +388,26 @@ ipcMain.handle('projects:list', async () => {
     try { items.push(JSON.parse(await fs.readFile(file, 'utf8'))); } catch {}
   }
   return items.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+});
+
+ipcMain.handle('project:set-status', async (_event, id, status) => {
+  const allowed = new Set(['Draft', 'Revisi', 'Final']);
+  if (!allowed.has(status)) throw new Error('Status karya tidak dikenal.');
+  const dirs = await fs.readdir(projectsDir(), { withFileTypes: true });
+  for (const dir of dirs) {
+    if (!dir.isDirectory()) continue;
+    const file = path.join(projectsDir(), dir.name, 'project.json');
+    try {
+      const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (saved.id === id) {
+        saved.status = status;
+        await fs.writeFile(file, JSON.stringify(saved, null, 2), 'utf8');
+        if (currentProject?.id === id) currentProject.status = status;
+        return saved;
+      }
+    } catch {}
+  }
+  throw new Error('Proyek tidak ditemukan.');
 });
 
 ipcMain.handle('project:open-id', async (_event, id) => {
@@ -231,18 +449,12 @@ ipcMain.handle('project:delete-selected', async (_event, ids) => {
   return { moved };
 });
 
-ipcMain.handle('export:mp4', async (_event, project) => {
+async function renderProject(project, output) {
   if (renderProcess) throw new Error('Render sedang berjalan.');
   const photos = (project.assets || []).filter(a => a.kind === 'photo' && a.path);
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
   if (!photos.length) throw new Error('Tambahkan setidaknya satu foto terlebih dahulu.');
-  const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Ekspor video',
-    defaultPath: path.join(app.getPath('videos'), safeName(project.name) + '.mp4'),
-    filters: [{ name: 'MP4 video', extensions: ['mp4'] }]
-  });
-  if (result.canceled || !result.filePath) return { canceled: true };
-  const output = result.filePath.toLowerCase().endsWith('.mp4') ? result.filePath : result.filePath + '.mp4';
+  await fs.mkdir(path.dirname(output), { recursive: true });
   const fps = 30;
   const w = 1080;
   const h = 1080;
@@ -281,13 +493,20 @@ ipcMain.handle('export:mp4', async (_event, project) => {
   else args.push('-an');
   args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', '-y', output);
 
+  const startedAt = Date.now();
   return await new Promise((resolve, reject) => {
     renderProcess = spawn(require('ffmpeg-static'), args, { windowsHide: true });
     let stderr = '';
     renderProcess.stderr.on('data', chunk => {
       const text = chunk.toString(); stderr += text;
       const match = text.match(/frame=\s*(\d+)/);
-      if (match) mainWindow.webContents.send('export:progress', { frame: Number(match[1]), total: Math.round(total * fps) });
+      if (match && mainWindow && !mainWindow.isDestroyed()) {
+        const frame = Number(match[1]);
+        const frameTotal = Math.round(total * fps);
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const remaining = frame > 0 ? Math.max(0, (frameTotal - frame) * elapsed / frame) : null;
+        mainWindow.webContents.send('export:progress', { frame, total: frameTotal, elapsed, remaining });
+      }
     });
     renderProcess.on('error', err => { renderProcess = null; reject(err); });
     renderProcess.on('close', code => {
@@ -296,6 +515,54 @@ ipcMain.handle('export:mp4', async (_event, project) => {
       else reject(new Error(stderr.slice(-1800) || `FFmpeg berhenti dengan kode ${code}.`));
     });
   });
+}
+
+ipcMain.handle('project:apply-revision', async (_event, project, summary) => {
+  const folder = project.folder || await ensureProjectFolder(project);
+  const revisions = Array.isArray(project.revisions) ? project.revisions : [];
+  const number = Math.max(Number(project.revisionNumber) || 0, revisions.length) + 1;
+  const revision = {
+    number,
+    createdAt: new Date().toISOString(),
+    summary: String(summary || `Revisi ${number}`).slice(0, 500),
+    preset: project.preset,
+    status: 'Revisi'
+  };
+  project.revisionNumber = number;
+  project.revisions = [...revisions, revision];
+  project.status = 'Revisi';
+  project.latestExport = null;
+  currentProject = await saveProject(project);
+
+  const photos = (project.assets || []).filter(asset => asset.kind === 'photo' && asset.path);
+  if (!photos.length) return { project: currentProject, rendered: false, reason: 'Tambahkan foto, lalu ekspor revisi.' };
+  const output = path.join(folder, 'exports', `revision-${String(number).padStart(3, '0')}.mp4`);
+  try {
+    const rendered = await renderProject(project, output);
+    revision.outputPath = rendered.output;
+    revision.renderedAt = new Date().toISOString();
+    project.latestExport = rendered.output;
+    currentProject = await saveProject(project);
+    return { project: currentProject, rendered: true, output: rendered.output, duration: rendered.duration };
+  } catch (error) {
+    currentProject = await saveProject(project);
+    return { project: currentProject, rendered: false, reason: `Revisi tersimpan, tetapi render gagal: ${String(error.message || error).slice(0, 500)}` };
+  }
+});
+
+ipcMain.handle('export:mp4', async (_event, project) => {
+  if (renderProcess) throw new Error('Render sedang berjalan.');
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Ekspor video',
+    defaultPath: path.join(app.getPath('videos'), safeName(project.name) + '.mp4'),
+    filters: [{ name: 'MP4 video', extensions: ['mp4'] }]
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  const output = result.filePath.toLowerCase().endsWith('.mp4') ? result.filePath : result.filePath + '.mp4';
+  const rendered = await renderProject(project, output);
+  project.latestExport = rendered.output;
+  currentProject = await saveProject(project);
+  return rendered;
 });
 
 ipcMain.handle('export:cancel', async () => {

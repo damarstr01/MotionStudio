@@ -1,0 +1,9 @@
+{
+  "id": "zoom-fade",
+  "name": "Zoom + Fade",
+  "sourceSkills": ["motion-design/animation-principles", "motion-design/cinematic-camera"],
+  "renderer": "ffmpeg-slideshow",
+  "supported": ["centered slow zoom", "fade between photos", "optional single caption", "optional audio"],
+  "unsupported": ["per-word lyric timing", "beat detection", "animated text", "transitions from the full skill guides"],
+  "settings": { "transition": "fade", "camera": "center-zoom", "sidewaysMovement": false, "aspectRatio": "1:1", "fps": 30 }
+}

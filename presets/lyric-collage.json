@@ -4,6 +4,8 @@
   "sourceSkill": "lyric-collage-byinternlab",
   "version": 1,
   "renderer": "ffmpeg-slideshow",
+  "supported": ["photo slideshow", "centered slow zoom", "fade between photos", "optional single caption", "optional audio"],
+  "unsupported": ["per-word lyric timing", "paper cutout collage", "beat detection", "animated text", "adaptive camera travel"],
   "settings": {
     "transition": "fade",
     "camera": "center-zoom",
