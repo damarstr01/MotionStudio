@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src 'self' file: data: blob:; media-src 'self' file: blob:; style-src 'self'; script-src 'self'">
+  <title>Motion Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">M</span><span>Motion Studio</span></div>
+    <input id="projectName" class="project-name" value="Proyek baru" aria-label="Nama proyek">
+    <div class="top-actions"><button id="newProject" class="button ghost">Proyek baru</button><button id="openProject" class="button ghost">Buka</button><button id="saveProject" class="button ghost">Simpan</button><button id="exportButton" class="button primary">Ekspor MP4</button></div>
+  </header>
+  <main class="workspace">
+    <nav class="rail" aria-label="Panel editor">
+      <button class="nav-button active" data-panel="media">▧<span>Media</span></button>
+      <button class="nav-button" data-panel="audio">♫<span>Audio</span></button>
+      <button class="nav-button" data-panel="text">T<span>Teks</span></button>
+      <button class="nav-button" data-panel="effects">✦<span>Efek</span></button>
+      <button class="nav-button" data-panel="skills">◇<span>Skill</span></button>
+      <button class="nav-button" data-panel="chat">◌<span>AI Chat</span></button>
+      <button class="nav-button" data-panel="projects">▦<span>Karya</span></button>
+    </nav>
+    <section class="library panel">
+      <div class="panel-head"><div><div class="eyebrow">PROJECT MEDIA</div><h1 id="panelTitle">Media</h1></div><button id="importButton" class="icon-button" title="Impor media">＋</button></div>
+      <div id="mediaTabs" class="tabs"><button class="tab active" data-kind="photo">Foto</button><button class="tab" data-kind="audio">Lagu</button><button class="tab" data-kind="video">Referensi</button></div>
+      <div id="panelContent" class="panel-content"></div>
+      <div class="local-note"><span class="status-dot"></span>File diproses lokal</div>
+    </section>
+    <section class="stage-column">
+      <div class="stage-head"><span>PREVIEW</span><div class="stage-controls"><button id="fitPreview" class="small-button">Fit</button><span id="previewTime">00:00 / 00:00</span></div></div>
+      <div class="preview-shell"><div id="previewCanvas" class="preview-canvas"><div class="preview-grid"></div><img id="previewImage" alt="Preview foto"><div id="previewCaption" class="preview-caption">Motion Studio</div><div id="emptyPreview" class="empty-preview"><div class="empty-icon">✦</div><b>Mulai dari media kamu</b><span>Impor foto dan lagu untuk membuat preview.</span></div><div class="preview-watermark">MOTION STUDIO · LOCAL PREVIEW</div></div></div>
+      <div class="transport"><button id="playButton" class="play-button">▶</button><input id="seekBar" type="range" min="0" max="1000" value="0"><span id="transportTime">00:00</span></div>
+      <section class="timeline panel"><div class="timeline-header"><div><span class="eyebrow">EDIT SEQUENCE</span><b>Timeline</b></div><div class="timeline-tools"><span id="clipCount">0 clips</span><button id="zoomOut" class="small-button">−</button><button id="zoomIn" class="small-button">＋</button></div></div><div class="ruler" id="ruler"></div><div class="timeline-lanes"><div class="lane-labels"><span>Foto / video</span><span>Teks</span><span>Audio</span></div><div id="tracks" class="tracks"><div class="track photo-track" id="photoTrack"></div><div class="track text-track" id="textTrack"></div><div class="track audio-track" id="audioTrack"></div><div id="playhead" class="playhead"></div></div></div></section>
+    </section>
+    <aside class="properties panel"><div class="panel-head"><div><div class="eyebrow">CLIP SETTINGS</div><h2>Properti</h2></div><span id="selectedBadge" class="badge">Project</span></div><div id="propertiesContent" class="property-content"></div><div class="monitor"><div class="monitor-title"><span class="eyebrow">SYSTEM</span><button id="toggleDetails" class="small-button">Detail</button></div><div class="monitor-grid"><div><span>RAM</span><b id="ramValue">—</b></div><div><span>GPU</span><b>Renderer lokal</b></div><div><span>Disk</span><b id="diskValue">—</b></div></div><div class="render-status"><span id="renderStatus">Siap mengedit</span><span id="renderEta"></span></div><div id="renderProgress" class="progress"><i></i></div></div></aside>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>
