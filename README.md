@@ -20,10 +20,11 @@ Push to `main`, or run the **Build Windows app** workflow from the Actions tab. 
 - Import photos, one audio file, and a local video reference.
 - Create and save local projects.
 - Apply local Zoom + Fade or No Sideways presets.
+- Scan `skills/**/SKILL.md` recursively and show skill names and descriptions in the Skill panel. A new skill folder appears after refresh; the packaged app includes the skills committed to the repository at build time.
 - Export a square H.264/AAC MP4 slideshow locally.
 - Keep source media in the project asset folder.
 
-The initial build does not yet integrate cloud AI or parse arbitrary agent skill scripts. HyperFrames skill rules can be mapped into additional declarative presets as the editor grows.
+Skill guides are catalogued as reference documents; the app does not execute arbitrary skill scripts or automatically turn every guide into a rendering workflow. Cloud AI is not yet integrated. HyperFrames and other skill rules need explicit preset or code integration to affect exported video.
 
 ## Local files
 

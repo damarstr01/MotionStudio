@@ -22,6 +22,8 @@
     "asar": true,
     "files": [
       "src/**/*",
+      "skills/**/*",
+      "skill/**/*",
       "presets/**/*",
       "package.json",
       "node_modules/**/*"

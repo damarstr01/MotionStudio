@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('motionStudio', {
   exportMp4: project => ipcRenderer.invoke('export:mp4', project),
   cancelExport: () => ipcRenderer.invoke('export:cancel'),
   importSkill: () => ipcRenderer.invoke('skill:import'),
+  listSkills: () => ipcRenderer.invoke('skills:list'),
   deleteSelected: ids => ipcRenderer.invoke('project:delete-selected', ids),
   fileUrl: file => pathToFileURL(file).href,
   onExportProgress: callback => {

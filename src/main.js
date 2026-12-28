@@ -5,6 +5,7 @@ const { spawn } = require('node:child_process');
 
 const APP_DIR = 'MotionStudio';
 const projectsDir = () => path.join(app.getPath('userData'), APP_DIR, 'Projects');
+const skillRoots = () => [path.join(__dirname, '..', 'skills'), path.join(__dirname, '..', 'skill')];
 let mainWindow;
 let currentProject = null;
 let renderProcess = null;
@@ -138,6 +139,46 @@ ipcMain.handle('skill:import', async () => {
   const name = body.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] || path.basename(path.dirname(source));
   const description = body.match(/^description:\s*["']?(.+?)["']?\s*$/m)?.[1] || 'Skill lokal diimpor';
   return { name: name.trim(), description: description.trim(), sourcePath: source, supported: false };
+});
+
+async function findSkillFiles(folder, relative = '') {
+  let entries;
+  try { entries = await fs.readdir(folder, { withFileTypes: true }); } catch { return []; }
+  const found = [];
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue;
+    const childRelative = relative ? path.join(relative, entry.name) : entry.name;
+    const childPath = path.join(folder, entry.name);
+    if (entry.isDirectory()) found.push(...await findSkillFiles(childPath, childRelative));
+    else if (entry.isFile() && entry.name.toLowerCase() === 'skill.md') found.push({ path: childPath, relative: childRelative });
+  }
+  return found;
+}
+
+function frontmatterValue(frontmatter, key) {
+  const line = frontmatter.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'))?.[1]?.trim();
+  if (!line || line === '>' || line === '|') return '';
+  return line.replace(/^(?:>|\|)?\s*/, '').replace(/^['"]|['"]$/g, '').trim();
+}
+
+ipcMain.handle('skills:list', async () => {
+  const result = [];
+  for (const root of skillRoots()) {
+    const files = await findSkillFiles(root);
+    for (const file of files) {
+      let body;
+      try { body = await fs.readFile(file.path, 'utf8'); } catch { continue; }
+      const frontmatter = body.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/m)?.[1] || '';
+      const pieces = file.relative.split(/[\\/]/);
+      const folderName = pieces.length > 1 ? pieces[pieces.length - 2] : path.basename(root);
+      const name = frontmatterValue(frontmatter, 'name') || folderName;
+      const description = frontmatterValue(frontmatter, 'description') || 'Panduan skill lokal.';
+      result.push({ name, description, relativePath: `${path.basename(root)}/${file.relative.replace(/\\/g, '/')}`, supported: false });
+    }
+  }
+  const unique = new Map();
+  for (const skill of result) unique.set(skill.relativePath.toLowerCase(), skill);
+  return [...unique.values()].sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 });
 
 ipcMain.handle('projects:list', async () => {

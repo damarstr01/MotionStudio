@@ -67,15 +67,28 @@ function renderPanel() {
     return;
   }
   if (activePanel === 'skills' || activePanel === 'effects') {
-    host.innerHTML = `<div class="prop-note">Preset lokal dari skill yang sudah dibahas. Preset berjalan di editor tanpa API.</div><button class="preset-button ${project.preset==='lyric-collage'?'active':''}" data-preset="lyric-collage"><b>Lyric Collage</b><span>Kolase foto dan teks dari skill Internlab</span></button><button class="preset-button ${project.preset==='zoom-fade'?'active':''}" data-preset="zoom-fade"><b>Zoom + Fade</b><span>Zoom pelan, perpindahan fade dari tengah</span></button><button class="preset-button ${project.preset==='no-sideways'?'active':''}" data-preset="no-sideways"><b>No Sideways</b><span>Tidak memakai gerakan ke samping</span></button><button id="importSkill" class="button ghost" style="width:100%;margin-top:10px">＋ Impor SKILL.md</button><div id="skillList"></div>`;
+    host.innerHTML = `<div class="prop-note">Preset lokal berjalan tanpa API. Skill dibaca dari folder <b>skills/**/SKILL.md</b>, seperti katalog skill Claude.</div><button class="preset-button ${project.preset==='lyric-collage'?'active':''}" data-preset="lyric-collage"><b>Lyric Collage</b><span>Kolase foto dan teks dari skill Internlab</span></button><button class="preset-button ${project.preset==='zoom-fade'?'active':''}" data-preset="zoom-fade"><b>Zoom + Fade</b><span>Zoom pelan, perpindahan fade dari tengah</span></button><button class="preset-button ${project.preset==='no-sideways'?'active':''}" data-preset="no-sideways"><b>No Sideways</b><span>Tidak memakai gerakan ke samping</span></button><div class="skill-catalog-heading"><b>Skill terdeteksi</b><button id="refreshSkills" class="small-button" title="Pindai ulang">↻</button></div><div id="skillCatalog" class="skill-catalog"></div><button id="importSkill" class="button ghost" style="width:100%;margin-top:10px">＋ Impor SKILL.md dari lokasi lain</button><div id="skillList"></div>`;
     $$('[data-preset]').forEach(b => b.addEventListener('click', () => { project.preset = b.dataset.preset; renderAll(); saveQuietly(); showToast('Preset lokal diterapkan.'); }));
+    const loadSkillCatalog = async () => {
+      const list = $('#skillCatalog'); if (!list) return;
+      list.innerHTML = '<div class="prop-note">Memindai folder skill…</div>';
+      try {
+        const skills = await api.listSkills();
+        if (!$('#skillCatalog')) return;
+        list.innerHTML = skills.length
+          ? skills.map(s => `<div class="skill-card"><b>${escapeHtml(s.name)}</b><span>${escapeHtml(s.relativePath)}</span><small>${escapeHtml(s.description)}</small><em>Perlu pemetaan preset untuk memengaruhi render</em></div>`).join('')
+          : '<div class="media-empty">Belum ada SKILL.md. Tambahkan ke skills/nama-skill/SKILL.md.</div>';
+      } catch (error) { if ($('#skillCatalog')) list.innerHTML = `<div class="media-empty">Katalog skill gagal dibaca: ${escapeHtml(error.message)}</div>`; }
+    };
+    $('#refreshSkills').addEventListener('click', loadSkillCatalog);
+    loadSkillCatalog();
     $('#importSkill').addEventListener('click', async () => {
       const skill = await api.importSkill();
       if (!skill) return;
       project.skills = [...(project.skills || []), skill];
-      await saveQuietly(); renderPanel(); showToast(`${skill.name} masuk katalog untuk ditinjau.`);
+      await saveQuietly(); renderPanel(); showToast(`${skill.name} masuk daftar impor proyek.`);
     });
-    if (project.skills?.length) $('#skillList').innerHTML = project.skills.map(s => `<div class="list-row"><span>◇</span><span class="row-name">${escapeHtml(s.name)} · perlu pemetaan preset</span></div>`).join('');
+    if (project.skills?.length) $('#skillList').innerHTML = `<div class="prop-label" style="margin-top:14px">Impor manual proyek</div>` + project.skills.map(s => `<div class="list-row"><span>◇</span><span class="row-name">${escapeHtml(s.name)} · perlu pemetaan preset</span></div>`).join('');
     return;
   }
   if (activePanel === 'text') {
