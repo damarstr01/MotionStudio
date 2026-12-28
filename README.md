@@ -15,6 +15,8 @@ npm start
 
 Push to `main`, or run the **Build Windows app** workflow from the Actions tab. Download and extract the `MotionStudio-Windows` artifact from the completed workflow, then open `Motion Studio.exe`.
 
+The app's **Cek update** button opens the private repository's GitHub Actions workflow in your browser. Sign in to GitHub, check the newest successful run, then download its `MotionStudio-Windows` artifact. The app cannot check the private run or show a reliable “update available” notice by itself without GitHub credentials; no access token is embedded in the executable.
+
 ## Current MVP scope
 
 - Import photos, one audio file, and a local video reference.

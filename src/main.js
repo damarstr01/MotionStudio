@@ -5,6 +5,7 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 
 const APP_DIR = 'MotionStudio';
+const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/actions/workflows/build-windows.yml';
 const projectsDir = () => path.join(app.getPath('userData'), APP_DIR, 'Projects');
 const skillRoots = () => [path.join(__dirname, '..', 'skills'), path.join(__dirname, '..', 'skill')];
 const aiSettingsFile = () => path.join(app.getPath('userData'), APP_DIR, 'ai-settings.json');
@@ -78,6 +79,11 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+ipcMain.handle('updates:open', async () => {
+  await shell.openExternal(UPDATES_URL);
+  return true;
+});
 
 ipcMain.handle('project:new', async () => {
   currentProject = await saveProject(freshProject());

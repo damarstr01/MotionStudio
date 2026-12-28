@@ -341,6 +341,7 @@ $('#exportButton').addEventListener('click', async () => {
 $('#playButton').addEventListener('click',()=>{if(!duration())return; if(playing){elapsedAtStart += (performance.now()-playStart)/1000;playing=false;$('#playButton').textContent='▶';}else{if(elapsedAtStart>=duration())elapsedAtStart=0;playStart=performance.now();playing=true;$('#playButton').textContent='Ⅱ';}});
 $('#seekBar').addEventListener('input',e=>{elapsedAtStart=duration()*Number(e.target.value)/1000;playStart=performance.now();playing=false;$('#playButton').textContent='▶';});
 $('#fitPreview').addEventListener('click',()=>showToast('Preview mengikuti rasio kotak 1:1.'));
+$('#checkUpdates').addEventListener('click',async()=>{try{await api.openUpdates();showToast('GitHub Actions terbuka. Cek run terbaru dan unduh MotionStudio-Windows jika selesai.');}catch(error){showToast(`GitHub Actions gagal dibuka: ${error.message}`);}});
 $('#zoomIn').addEventListener('click',()=>showToast('Timeline siap untuk fitur zoom lanjutan.'));
 $('#zoomOut').addEventListener('click',()=>showToast('Timeline siap untuk fitur zoom lanjutan.'));
 $('#toggleDetails').addEventListener('click',()=>showToast('RAM dan ruang disk diperbarui otomatis. GPU/VRAM ditampilkan jika Windows menyediakan datanya.'));

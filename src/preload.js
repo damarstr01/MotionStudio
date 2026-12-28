@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('motionStudio', {
   openAiDashboard: providerId => ipcRenderer.invoke('ai:dashboard', providerId),
   aiChat: input => ipcRenderer.invoke('ai:chat', input),
   testAiProvider: providerId => ipcRenderer.invoke('ai:test', providerId),
+  openUpdates: () => ipcRenderer.invoke('updates:open'),
   deleteSelected: ids => ipcRenderer.invoke('project:delete-selected', ids),
   fileUrl: file => pathToFileURL(file).href,
   onExportProgress: callback => {
