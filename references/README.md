@@ -1,16 +1,13 @@
-# Skills and reference files
+# Video and other references
 
-Use this repository layout for the items we discussed:
+Add manually shared video references to `references/videos/`. Other folders are for images, audio you have permission to share, and written notes. See the root `skills/` folder for the skill guides discussed for motion graphics, typography, lyrics, music, and HyperFrames.
 
-- `skills/`: copies of skill instructions you are allowed to keep and share with this project. Suggested files include `lagu/SKILL.md`, `fotocici/SKILL.md`, `lyric-collage-byinternlab/SKILL.md`, and `hyperframes-main/` skills you plan to use.
-- `presets/`: Motion Studio local preset definitions. `lyric-collage.json` is an initial, limited mapping; it is not a complete implementation of the source skill.
-- `references/videos/`: manually added video references.
-- `references/images/`: photos or visual references.
-- `references/audio/`: audio examples you have rights to share. For songs you only need to use locally, import them in the app instead of committing them here.
-- `references/notes/`: written direction, shot lists, lyric timing notes, and other project guidance.
+## Add a video manually
 
-## Adding files manually
+1. Copy the video file (for example `.mp4` or `.mov`) into `references/videos/`.
+2. Commit and push the file with GitHub Desktop, or use GitHub's **Add file → Upload files** and upload it into `references/videos/`.
+3. In Motion Studio, import the video from the folder on your PC when you want to use it as a visual reference.
 
-Copy files into the right folder on your PC. In GitHub Desktop, review the changed files, write a commit message, then choose **Commit to main** and **Push origin**. Or use GitHub's **Add file → Upload files**. Keep private media and files you don't have permission to share out of the repository.
+GitHub blocks individual files larger than 100 MB. For a large video, keep it on your PC and import it directly in Motion Studio, or use Git LFS (which has storage and bandwidth limits). Don't upload private or copyrighted video unless you have permission to store and share it.
 
-GitHub blocks individual files larger than 100 MB. Use Git LFS for large shareable assets (with its storage and bandwidth limits), or keep the files locally and import them into Motion Studio. The app's current skill import reads skill metadata for display; it does not execute arbitrary skill scripts or automatically turn every skill into a full editing workflow. A skill needs a local preset or code integration to affect rendering.
+Songs and source media used in a project are usually better kept locally; Motion Studio copies imported media into that project's local asset folder.

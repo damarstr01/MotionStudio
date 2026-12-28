@@ -1,0 +1,86 @@
+# Imported skill files
+
+Copied from local skill folders. Exact duplicate SKILL.md contents were included once. These are reference documents; Motion Studio does not execute arbitrary skill scripts or convert every skill into a rendering feature automatically.
+
+## Included
+- `better-motion\SKILL.md` — source: `agent/better-motion\SKILL.md`
+- `better-typography\SKILL.md` — source: `agent/better-typography\SKILL.md`
+- `cinematic-camera\SKILL.md` — source: `agent/cinematic-camera\SKILL.md`
+- `Expectations Olivia Rodrigo\SKILL.md` — source: `agent/Expectations Olivia Rodrigo\SKILL.md`
+- `ffmpeg\SKILL.md` — source: `agent/ffmpeg-skill-main\skills\ffmpeg-skill\SKILL.md`
+- `fotocici\SKILL.md` — source: `agent/fotocici\SKILL.md`
+- `hyperframes\blocks\canopy-part-title\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\canopy-part-title\SKILL.md`
+- `hyperframes\blocks\code-slice-hero\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\code-slice-hero\SKILL.md`
+- `hyperframes\blocks\cuboid-carousel\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\cuboid-carousel\SKILL.md`
+- `hyperframes\blocks\frost-sequence-camera-orbit\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\frost-sequence-camera-orbit\SKILL.md`
+- `hyperframes\blocks\glass-shard-title\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\glass-shard-title\SKILL.md`
+- `hyperframes\blocks\orbit-card\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\orbit-card\SKILL.md`
+- `hyperframes\blocks\wireframe-portal-title\SKILL.md` — source: `agent/hyperframes-main\registry\blocks\wireframe-portal-title\SKILL.md`
+- `hyperframes\community\agent-wrapped\SKILL.md` — source: `agent/hyperframes-main\skills\community\agent-wrapped\SKILL.md`
+- `hyperframes\figma\SKILL.md` — source: `agent/hyperframes-main\skills\figma\SKILL.md`
+- `hyperframes\hyperframes\SKILL.md` — source: `agent/hyperframes-main\skills\hyperframes\SKILL.md`
+- `hyperframes\hyperframes-cli\SKILL.md` — source: `agent/hyperframes-main\skills\hyperframes-cli\SKILL.md`
+- `hyperframes\hyperframes-registry\SKILL.md` — source: `agent/hyperframes-main\skills\hyperframes-registry\SKILL.md`
+- `hyperframes\media-use\SKILL.md` — source: `agent/hyperframes-main\skills\media-use\SKILL.md`
+- `hyperframes\remotion-to-hyperframes\SKILL.md` — source: `agent/hyperframes-main\skills\remotion-to-hyperframes\SKILL.md`
+- `hyperframes\reverse-any-video\SKILL.md` — source: `agent/hyperframes-main\skills\reverse-any-video\SKILL.md`
+- `hyperframes\slideshow\SKILL.md` — source: `agent/hyperframes-main\skills\slideshow\SKILL.md`
+- `hyperframes\style-sampling\SKILL.md` — source: `agent/hyperframes-main\skills\style-sampling\SKILL.md`
+- `kinetic-typography\SKILL.md` — source: `agent/kinetic-typography\SKILL.md`
+- `lagu\SKILL.md` — source: `agent/lagu\SKILL.md`
+- `lyric-collage-byinternlab\SKILL.md` — source: `agent/lyric-collage-byinternlab\SKILL.md`
+- `motion-design\animated-infographic\SKILL.md` — source: `agent/motion-design\animated-infographic\SKILL.md`
+- `motion-design\animation-principles\SKILL.md` — source: `agent/motion-design\animation-principles\SKILL.md`
+- `motion-design\chart-animation\SKILL.md` — source: `agent/motion-design\chart-animation\SKILL.md`
+- `motion-design\explainer-video\SKILL.md` — source: `agent/motion-design\explainer-video\SKILL.md`
+- `motion-design\javascript-animation\SKILL.md` — source: `agent/motion-design\javascript-animation\SKILL.md`
+- `motion-design\lower-thirds\SKILL.md` — source: `agent/motion-design\lower-thirds\SKILL.md`
+- `motion-design\motion-art-direction\SKILL.md` — source: `agent/motion-design\motion-art-direction\SKILL.md`
+- `motion-design\remotion-video\SKILL.md` — source: `agent/motion-design\remotion-video\SKILL.md`
+- `motion-design\repo-launch-video\SKILL.md` — source: `agent/motion-design\repo-launch-video\SKILL.md`
+- `motion-design\talking-head-b-roll\SKILL.md` — source: `agent/motion-design\talking-head-b-roll\SKILL.md`
+- `motion-design-skills\after-effects\SKILL.md` — source: `agent/motion-design-skills-main\skills\after-effects\SKILL.md`
+- `motion-design-skills\animation-principles\SKILL.md` — source: `agent/motion-design-skills-main\skills\animation-principles\SKILL.md`
+- `motion-design-skills\beat-sync-editing\SKILL.md` — source: `agent/motion-design-skills-main\skills\beat-sync-editing\SKILL.md`
+- `motion-design-skills\color-motion\SKILL.md` — source: `agent/motion-design-skills-main\skills\color-motion\SKILL.md`
+- `motion-design-skills\logo-animation\SKILL.md` — source: `agent/motion-design-skills-main\skills\logo-animation\SKILL.md`
+- `motion-design-skills\motion-art-direction\SKILL.md` — source: `agent/motion-design-skills-main\skills\motion-art-direction\SKILL.md`
+- `motion-design-skills\motion-background\SKILL.md` — source: `agent/motion-design-skills-main\skills\motion-background\SKILL.md`
+- `motion-design-skills\remotion-video\SKILL.md` — source: `agent/motion-design-skills-main\skills\remotion-video\SKILL.md`
+- `motion-design-skills\shot-composition\SKILL.md` — source: `agent/motion-design-skills-main\skills\shot-composition\SKILL.md`
+- `motion-graphics\SKILL.md` — source: `agent/motion-graphics\SKILL.md`
+- `timing-lirik\SKILL.md` — source: `agent/timing-lirik\SKILL.md`
+- `lany-ui-motion\SKILL.md` — source: `codex/lany-ui-motion\SKILL.md`
+- `make-your-day\SKILL.md` — source: `codex/make-your-day\SKILL.md`
+- `one-more-shining-star-mark-bellingham\SKILL.md` — source: `codex/one-more-shining-star-mark-bellingham\SKILL.md`
+- `simfy-by-satria\SKILL.md` — source: `codex/simfy-by-satria\SKILL.md`
+- `writing-plans\SKILL.md` — source: `claude/writing-plans\SKILL.md`
+- `video-lengkap\SKILL.md` — source: `antigravity/video-lengkap\SKILL.md`
+
+## Exact duplicates skipped
+- `codex/Expectations Olivia Rodrigo\SKILL.md` matches the copy at `Expectations Olivia Rodrigo\SKILL.md`
+- `antigravity/animated-infographic\SKILL.md` matches the copy at `motion-design\animated-infographic\SKILL.md`
+- `antigravity/animation-principles\SKILL.md` matches the copy at `motion-design\animation-principles\SKILL.md`
+- `antigravity/beat-sync-editing\SKILL.md` matches the copy at `motion-design-skills\beat-sync-editing\SKILL.md`
+- `antigravity/chart-animation\SKILL.md` matches the copy at `motion-design\chart-animation\SKILL.md`
+- `antigravity/explainer-video\SKILL.md` matches the copy at `motion-design\explainer-video\SKILL.md`
+- `antigravity/fotocici\SKILL.md` matches the copy at `fotocici\SKILL.md`
+- `antigravity/javascript-animation\SKILL.md` matches the copy at `motion-design\javascript-animation\SKILL.md`
+- `antigravity/kinetic-typography\SKILL.md` matches the copy at `kinetic-typography\SKILL.md`
+- `antigravity/lagu\SKILL.md` matches the copy at `lagu\SKILL.md`
+- `antigravity/lower-thirds\SKILL.md` matches the copy at `motion-design\lower-thirds\SKILL.md`
+- `antigravity/lyric-collage\SKILL.md` matches the copy at `lyric-collage-byinternlab\SKILL.md`
+- `antigravity/motion-art-direction\SKILL.md` matches the copy at `motion-design\motion-art-direction\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\after-effects\SKILL.md` matches the copy at `motion-design-skills\after-effects\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\animation-principles\SKILL.md` matches the copy at `motion-design-skills\animation-principles\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\beat-sync-editing\SKILL.md` matches the copy at `motion-design-skills\beat-sync-editing\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\color-motion\SKILL.md` matches the copy at `motion-design-skills\color-motion\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\logo-animation\SKILL.md` matches the copy at `motion-design-skills\logo-animation\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\motion-art-direction\SKILL.md` matches the copy at `motion-design-skills\motion-art-direction\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\motion-background\SKILL.md` matches the copy at `motion-design-skills\motion-background\SKILL.md`
+- `antigravity/motion-design-skills-main\skills\remotion-video\SKILL.md` matches the copy at `motion-design-skills\remotion-video\SKILL.md`
+- `antigravity/remotion-video\SKILL.md` matches the copy at `motion-design\remotion-video\SKILL.md`
+- `antigravity/repo-launch-video\SKILL.md` matches the copy at `motion-design\repo-launch-video\SKILL.md`
+- `antigravity/shot-composition\SKILL.md` matches the copy at `motion-design-skills\shot-composition\SKILL.md`
+- `antigravity/talking-head-b-roll\SKILL.md` matches the copy at `motion-design\talking-head-b-roll\SKILL.md`
+- `antigravity/timing-lirik\SKILL.md` matches the copy at `timing-lirik\SKILL.md`
