@@ -1,10 +1,13 @@
-# References folder
+# Video and other references
 
-Use this folder for small, shareable reference files that belong with the Motion Studio repository, such as example presets, shot lists, style notes, or tiny sample assets.
+You can manually add video references to this folder when you want them versioned with the repository.
 
-To add a reference manually:
-1. Open this repository folder on your PC.
-2. Copy your file into `references/`.
-3. In GitHub Desktop, commit and push it, or use GitHub's **Add file → Upload files** in this folder.
+## Add a video manually
 
-For large videos, songs, or private media, keep the files on your PC and import them in Motion Studio. Do not upload copyrighted or private material unless you have the rights and intend to share it. GitHub may reject files over 100 MB; Git LFS is an option for large assets, but has storage and bandwidth limits.
+1. Copy the video file (for example `.mp4` or `.mov`) into `references/videos/`.
+2. Commit and push the file with GitHub Desktop, or use GitHub's **Add file → Upload files** and upload it into `references/videos/`.
+3. In Motion Studio, import the video from the folder on your PC when you want to use it as a visual reference.
+
+GitHub blocks individual files larger than 100 MB. For a large video, keep it on your PC and import it directly in Motion Studio, or use Git LFS (which has storage and bandwidth limits). Don't upload private or copyrighted video unless you have permission to store and share it.
+
+You can also keep small, shareable items here, such as style notes, shot lists, and example presets. Songs and source media used in a project are usually better kept locally; Motion Studio copies imported media into that project's local asset folder.
