@@ -1,0 +1,96 @@
+{
+  "referensi": "referensi (4).mp4",
+  "durasi": 27,
+  "ukuran": [
+    1024,
+    576
+  ],
+  "fps": 30,
+  "bpm_perkiraan": 112,
+  "adegan": [
+    {
+      "nama": "gelap-neon",
+      "mulai": 0,
+      "selesai": 8.17,
+      "latar": "hitam, lantai memantul, flare",
+      "teks": "putih menyala, efek ketik",
+      "kamera": "terbang antar frasa",
+      "transisi": "potong keras",
+      "aset": "lantai, flare, font",
+      "suara": "buka: hook vokal",
+      "lirik": "[lirik adegan 1]"
+    },
+    {
+      "nama": "putih-serpihan",
+      "mulai": 8.17,
+      "selesai": 11.01,
+      "latar": "putih, serpihan",
+      "teks": "kata hitam besar miring",
+      "kamera": "zoom cepat",
+      "transisi": "potong keras + blur",
+      "aset": "serpihan, garis",
+      "suara": "aksen di potongan",
+      "lirik": "[lirik adegan 2]"
+    },
+    {
+      "nama": "sakura",
+      "mulai": 11.01,
+      "selesai": 12.5,
+      "latar": "pohon sakura pink",
+      "teks": "kata kecil di belakang orang",
+      "kamera": "geser 2.5D",
+      "transisi": "blur",
+      "aset": "sakura, 2 cutout, polaroid",
+      "suara": "menyambung",
+      "lirik": "[lirik adegan 3]"
+    },
+    {
+      "nama": "padang",
+      "mulai": 12.5,
+      "selesai": 14.51,
+      "latar": "padang terang",
+      "teks": "label kotak melayang",
+      "kamera": "maju pelan",
+      "transisi": "potong keras",
+      "aset": "tanah, 2 cutout, label",
+      "suara": "menyambung",
+      "lirik": "[lirik adegan 4]"
+    },
+    {
+      "nama": "hitam-partikel",
+      "mulai": 14.51,
+      "selesai": 17,
+      "latar": "hitam, partikel",
+      "teks": "kata berlapis kedalaman",
+      "kamera": "dolly maju",
+      "transisi": "blur",
+      "aset": "partikel, 2 cutout",
+      "suara": "aksen di potongan",
+      "lirik": "[lirik adegan 5]"
+    },
+    {
+      "nama": "pita-kerumunan",
+      "mulai": 17,
+      "selesai": 21.5,
+      "latar": "kerumunan hitam-putih, pita ungu",
+      "teks": "kata putih di depan pita",
+      "kamera": "geser samping",
+      "transisi": "zoom",
+      "aset": "kerumunan, pita, cutout",
+      "suara": "menyambung",
+      "lirik": "[lirik adegan 6]"
+    },
+    {
+      "nama": "garis-partikel",
+      "mulai": 21.5,
+      "selesai": 27,
+      "latar": "hitam, garis perspektif",
+      "teks": "kata dalam ruang",
+      "kamera": "putar mengelilingi",
+      "transisi": "selesai, orang pecah jadi partikel",
+      "aset": "garis, cutout, partikel",
+      "suara": "penutup",
+      "lirik": "[lirik adegan 7]"
+    }
+  ]
+}
