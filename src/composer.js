@@ -114,6 +114,8 @@ async function sendInstruction() {
         // What the user typed explicitly beats the model's suggestion.
         const suggested = { ...item.plan };
         if (plan.secondsPerPhoto && plan.songEnd === undefined) delete suggested.songEnd;
+        // An AI guess must not drop a song range that is already chosen.
+        if (!plan.secondsPerPhoto && project.plan?.songEnd && suggested.songEnd === undefined) delete suggested.secondsPerPhoto;
         applyPlanPatch({ ...suggested, ...plan });
         pushMessage('ai', item.reply);
       }
