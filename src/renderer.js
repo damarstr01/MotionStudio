@@ -135,8 +135,23 @@ async function renderPanel() {
       $$('.media-card').forEach(card => card.addEventListener('click', () => { selectedAssetId = card.dataset.id; renderProperties(); renderPanel(); }));
       if(activeKind==='photo') enablePhotoDrag($$('.media-card'),card=>card.dataset.id);
     } else {
-      host.innerHTML = `<div class="media-summary">${list.length} lagu di proyek</div>` + list.map(a => `<div class="list-row"><span>♫</span><span class="row-name">${escapeHtml(a.name)}</span><button class="small-button" data-play="${a.id}">▶</button></div>`).join('');
-      $$('[data-play]').forEach(b => b.addEventListener('click', () => previewAudio(list.find(a => a.id === b.dataset.play))));
+      host.innerHTML = `<div class="media-summary">${list.length} lagu di proyek</div>` + list.map(a => `<div class="list-row audio-row ${a.id === selectedAssetId ? 'selected' : ''}"><button class="audio-select" data-audio-select="${a.id}" aria-pressed="${a.id === selectedAssetId}" title="Pilih lagu"><span>♫</span><span class="row-name">${escapeHtml(a.name)}</span></button><button class="small-button" data-play="${a.id}" aria-label="Putar ${escapeHtml(a.name)}" title="Putar lagu">▶</button></div>`).join('');
+      const selectAudio = id => {
+        selectedAssetId = id;
+        const player = $('#audioPlayer');
+        if (player && !player.paused) player.pause();
+        $$('[data-audio-select]').forEach(item => {
+          const selected = item.dataset.audioSelect === selectedAssetId;
+          item.classList.toggle('selected', selected);
+          item.setAttribute('aria-pressed', String(selected));
+        });
+      };
+      $$('[data-audio-select]').forEach(button => button.addEventListener('click', () => selectAudio(button.dataset.audioSelect)));
+      $$('[data-play]').forEach(button => button.addEventListener('click', event => {
+        event.stopPropagation();
+        const asset = list.find(item => item.id === button.dataset.play);
+        if (asset) { selectAudio(asset.id); previewAudio(asset); }
+      }));
     }
     return;
   }
@@ -248,7 +263,8 @@ function renderTick() {
 }
 function previewAudio(asset) {
   let audio = $('#audioPlayer'); if (!audio) { audio=document.createElement('audio'); audio.id='audioPlayer'; document.body.appendChild(audio); }
-  audio.src=fileUrl(asset.path); audio.play().catch(()=>showToast('Audio preview tidak dapat diputar.'));
+  if (audio.src !== fileUrl(asset.path)) audio.src=fileUrl(asset.path);
+  audio.play().catch(()=>showToast('Audio preview tidak dapat diputar.'));
 }
 $('#newProject').addEventListener('click', async () => setProject(await api.createProject()));
 $('#openProject').addEventListener('click', async () => { try { const p=await api.openProject(); if(p) { setProject(p); showToast('Proyek dibuka.'); } } catch(error) { showToast(`Proyek gagal dibuka: ${error.message}`); } });
