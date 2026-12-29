@@ -1,5 +1,4 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const { pathToFileURL } = require('node:url');
 
 contextBridge.exposeInMainWorld('motionStudio', {
   createProject: () => ipcRenderer.invoke('project:new'),
@@ -26,7 +25,11 @@ contextBridge.exposeInMainWorld('motionStudio', {
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
   downloadUpdate: () => ipcRenderer.invoke('updates:download'),
   deleteSelected: ids => ipcRenderer.invoke('project:delete-selected', ids),
-  fileUrl: file => pathToFileURL(file).href,
+  fileUrl: file => {
+    // Electron 45 sandboxed preloads cannot require Node's url module.
+    const normalized = String(file).replace(/\\/g, '/').replace(/^\/+/, '');
+    return new URL(`file:///${normalized}`).href;
+  },
   onExportProgress: callback => {
     const listener = (_event, data) => callback(data);
     ipcRenderer.on('export:progress', listener);

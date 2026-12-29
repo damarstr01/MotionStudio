@@ -399,16 +399,18 @@ function previewAudio(asset) {
   audio.src=fileUrl(asset.path); audio.play().catch(()=>showToast('Audio preview tidak dapat diputar.'));
 }
 $('#newProject').addEventListener('click', async () => setProject(await api.createProject()));
-$('#openProject').addEventListener('click', async () => { const p=await api.openProject(); if(p) setProject(p); });
-$('#saveProject').addEventListener('click', async () => { project.name=$('#projectName').value.trim()||'Proyek baru'; await saveQuietly(); showToast('Proyek tersimpan.'); });
+$('#openProject').addEventListener('click', async () => { try { const p=await api.openProject(); if(p) { setProject(p); showToast('Proyek dibuka.'); } } catch(error) { showToast(`Proyek gagal dibuka: ${error.message}`); } });
+$('#saveProject').addEventListener('click', async () => { try { project.name=$('#projectName').value.trim()||'Proyek baru'; await saveQuietly(); showToast('Proyek tersimpan.'); } catch(error) { showToast(`Proyek gagal disimpan: ${error.message}`); } });
 $('#projectName').addEventListener('change', async e => { project.name=e.target.value.trim()||'Proyek baru'; await saveQuietly(); });
 $('#importButton').addEventListener('click', async () => {
-  const kind = activePanel === 'audio' ? 'audio' : activeKind;
-  const added = await api.importMedia(kind);
-  if (added.length) { selectedAssetId = added[0].id; renderAll(); showToast(`${added.length} file ditambahkan ke proyek.`); }
+  const kind = activeKind === 'audio' ? 'audio' : activeKind;
+  try {
+    const added = await api.importMedia(kind);
+    if (added.length) { selectedAssetId = added[0].id; renderAll(); showToast(`${added.length} file ditambahkan ke proyek.`); }
+  } catch(error) { showToast(`Pemilih file gagal dibuka: ${error.message}`); }
 });
 $$('.nav-button').forEach(button => button.addEventListener('click', () => choosePanel(button.dataset.panel)));
-$$('#mediaTabs .tab').forEach(button => button.addEventListener('click', () => { activeKind=button.dataset.kind; if(activeKind==='audio') activePanel='media'; renderPanel(); }));
+$$('#mediaTabs .tab').forEach(button => button.addEventListener('click', () => { activeKind=button.dataset.kind; activePanel='media'; $$('.nav-button').forEach(nav=>nav.classList.toggle('active',nav.dataset.panel==='media')); $('#panelTitle').textContent='Media'; renderPanel(); }));
 $('#exportButton').addEventListener('click', async () => {
   try {
     project.name=$('#projectName').value.trim()||'Proyek baru'; await saveQuietly();
