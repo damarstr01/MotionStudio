@@ -5,6 +5,8 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { sanitizePlan, parseCommand, parseSkillBlock, buildRender, referenceSettings, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, COLORS } = require('./plan');
 
+const { renderCollage } = require('./collage');
+
 const APP_DIR = 'MotionStudio';
 const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/releases/tag/latest';
 const UPDATES_API_URL = 'https://api.github.com/repos/damarstr01/MotionStudio/releases/tags/latest';
@@ -641,6 +643,19 @@ async function renderProject(project, output) {
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
   await fs.mkdir(path.dirname(output), { recursive: true });
   const { plan } = await resolvePlan(project);
+  if (plan.style === 'collage') {
+    const startedAt = Date.now();
+    try {
+      return await renderCollage({
+        plan, photos: photos.map(a => a.path), audio: audio?.path, caption: project.caption || '', output, ffmpeg: ffmpegPath(),
+        onStart: child => { renderProcess = child; },
+        onFrame: (frame, total) => {
+          const elapsed = (Date.now() - startedAt) / 1000;
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('export:progress', { frame, total, elapsed, remaining: (total - frame) * elapsed / frame });
+        }
+      });
+    } finally { renderProcess = null; }
+  }
   const fontFile = process.platform === 'win32' ? `${(process.env.WINDIR || 'C:/Windows').replace(/\\/g, '/')}/Fonts/segoeui.ttf` : '';
   const { args, textFiles, total, fps } = buildRender({
     plan, photos: photos.map(a => a.path), audio: audio?.path, caption: project.caption || '',
