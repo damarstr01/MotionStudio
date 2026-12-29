@@ -27,15 +27,11 @@ jobs:
       - name: Build portable executable
         run: npm run dist:win
 
-      - name: Package portable ZIP for Releases
-        shell: pwsh
-        run: Compress-Archive -Path 'dist/win-unpacked/*' -DestinationPath 'dist/MotionStudio-Windows.zip' -CompressionLevel Optimal
-
-      - name: Upload executable
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: MotionStudio-Windows
-          path: dist/win-unpacked/
+          path: dist/MotionStudio-Setup.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -73,8 +69,8 @@ jobs:
             Automatically updated from `main`.
 
             Source commit: `${{ github.sha }}`
-            Download `MotionStudio-Windows.zip`, extract it, and run `Motion Studio.exe`.
+            Download `MotionStudio-Setup.exe` and run the installer. It installs the complete app and its FFmpeg dependency.
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: dist/MotionStudio-Windows.zip
+          files: dist/MotionStudio-Setup.exe
