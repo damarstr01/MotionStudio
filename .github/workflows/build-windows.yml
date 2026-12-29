@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,6 +27,10 @@ jobs:
       - name: Build portable executable
         run: npm run dist:win
 
+      - name: Package portable ZIP for Releases
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/win-unpacked/*' -DestinationPath 'dist/MotionStudio-Windows.zip' -CompressionLevel Optimal
+
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
@@ -34,3 +38,43 @@ jobs:
           path: dist/win-unpacked/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Point rolling latest tag at this build
+        if: github.ref == 'refs/heads/main'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const ref = 'tags/latest';
+            try {
+              await github.rest.git.updateRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
+                sha: context.sha,
+                force: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: 'refs/tags/latest',
+                sha: context.sha
+              });
+            }
+
+      - name: Publish or update rolling Windows Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: latest
+          name: Motion Studio · Latest Windows build
+          body: |
+            Automatically updated from `main`.
+
+            Source commit: `${{ github.sha }}`
+            Download `MotionStudio-Windows.zip`, extract it, and run `Motion Studio.exe`.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: dist/MotionStudio-Windows.zip

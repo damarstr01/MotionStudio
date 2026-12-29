@@ -13,9 +13,9 @@ npm start
 
 ## Build the Windows app
 
-Push to `main`, or run the **Build Windows app** workflow from the Actions tab. Download and extract the `MotionStudio-Windows` artifact from the completed workflow, then open `Motion Studio.exe`.
+Push to `main`, or run the **Build Windows app** workflow from the Actions tab. A successful build automatically creates or replaces the private rolling Release tagged `latest` and attaches `MotionStudio-Windows.zip`. Download and extract that ZIP, then open `Motion Studio.exe`. The run also uploads the unpacked folder as a `MotionStudio-Windows` Actions artifact for 14 days.
 
-The app's **Cek update** button opens the private repository's GitHub Actions workflow in your browser. Sign in to GitHub, check the newest successful run, then download its `MotionStudio-Windows` artifact. The app cannot check the private run or show a reliable “update available” notice by itself without GitHub credentials; no access token is embedded in the executable.
+The app's **Cek update** button opens the private rolling Release in your browser. Sign in to GitHub to view and download its current ZIP. The app does not embed a GitHub access token or install updates automatically.
 
 ## Current MVP scope
 

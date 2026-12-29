@@ -5,7 +5,7 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 
 const APP_DIR = 'MotionStudio';
-const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/actions/workflows/build-windows.yml';
+const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/releases/tag/latest';
 const projectsDir = () => path.join(app.getPath('userData'), APP_DIR, 'Projects');
 const skillRoots = () => [path.join(__dirname, '..', 'skills'), path.join(__dirname, '..', 'skill')];
 const aiSettingsFile = () => path.join(app.getPath('userData'), APP_DIR, 'ai-settings.json');
