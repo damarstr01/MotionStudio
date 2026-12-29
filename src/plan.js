@@ -4,7 +4,7 @@ const TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'dissolve', 'wipeleft', '
 const MOTIONS = ['zoom-in', 'zoom-out', 'still'];
 const ANIMATIONS = ['static', 'fade', 'fade-up'];
 const POSITIONS = ['top', 'center', 'bottom'];
-const STYLES = ['normal', 'collage', 'kinetic'];
+const STYLES = ['normal', 'collage', 'kinetic', 'retro'];
 const FILTERS = ['none', 'bw', 'warm', 'vintage'];
 const COLORS = ['white', 'black', 'yellow', 'red', 'pink', 'cyan'];
 const SIZES = { '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -39,6 +39,7 @@ function sanitizePlan(input) {
   number('transitionSeconds', 0.1, 2);
   number('secondsPerPhoto', 0.3, 60);
   number('textSize', 24, 140);
+  number('videoSeconds', 1, 600);
   const start = toSeconds(input.songStart);
   const end = toSeconds(input.songEnd);
   if (start !== null) out.songStart = start;
@@ -85,6 +86,9 @@ function parseCommand(text) {
     || take(/(?:per|tiap|setiap)\s*(?:foto|gambar)\s*(\d+(?:[.,]\d+)?)\s*(?:detik|dtk|s)\b/);
   if (perPhoto) set('secondsPerPhoto', Number(perPhoto[1].replace(',', '.')), `${perPhoto[1]} detik per foto`);
 
+  const videoLength = take(/(?:durasi(?:\s+video(?:\s*nya)?)?|video(?:\s*nya)?(?:\s+durasi)?|panjang\s+video(?:\s*nya)?)\s*(?:jadi\s+|sekitar\s+)?(\d+(?:[.,]\d+)?)\s*(?:detik|dtk|s)\b/);
+  if (videoLength) set('videoSeconds', Number(videoLength[1].replace(',', '.')), `durasi video ${videoLength[1]} detik`);
+
   const transSeconds = take(/(?:durasi\s+)?transisi\s+(\d+(?:[.,]\d+)?)\s*(?:detik|dtk|s)\b/);
   if (transSeconds) set('transitionSeconds', Number(transSeconds[1].replace(',', '.')), `transisi ${transSeconds[1]} detik`);
 
@@ -121,6 +125,7 @@ function parseCommand(text) {
 
   if (take(/(tanpa|hapus)\s+(kolase|collage)/)) set('style', 'normal', 'tanpa kolase');
   else if (take(/kinetic(\s*typography)?|kinetik/)) set('style', 'kinetic', 'gaya kinetic typography');
+  else if (take(/(template\s*)?(kaset|referensi\s*6)\b/)) set('style', 'retro', 'template retro kaset');
   else if (take(/kolase|collage/)) set('style', 'collage', 'gaya kolase');
 
   if (take(/zoom\s*(out|keluar|menjauh)/)) set('motion', 'zoom-out', 'kamera zoom out');
@@ -197,7 +202,7 @@ function buildRender({ plan = {}, photos, audio, caption = '', textDir, output, 
   const count = photos.length;
   const transition = plan.transition || 'fade';
   const songStart = audio ? (plan.songStart || 0) : 0;
-  const targetLength = audio && plan.songEnd > songStart ? plan.songEnd - songStart : null;
+  const targetLength = plan.videoSeconds || (audio && plan.songEnd > songStart ? plan.songEnd - songStart : null);
   let fade = transition === 'cut' || count < 2 ? 0 : (plan.transitionSeconds || 0.45);
   let seconds = plan.secondsPerPhoto || 3;
   if (targetLength) {

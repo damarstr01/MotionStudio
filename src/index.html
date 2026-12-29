@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark">M</span><span>Motion Studio</span></div>
     <input id="projectName" class="project-name" value="Proyek baru" aria-label="Nama proyek">
-    <div class="top-actions"><button id="checkUpdates" class="button ghost" title="Periksa Release publik terbaru">Cek update</button><button id="newProject" class="button ghost">Proyek baru</button><button id="openProject" class="button ghost">Buka</button><button id="saveProject" class="button ghost">Simpan</button><button id="exportButton" class="button primary">Ekspor MP4</button></div>
+    <div class="top-actions"><button id="checkUpdates" class="button ghost" title="Periksa Release publik terbaru">Cek update</button><button id="newProject" class="button ghost">Proyek baru</button><button id="openProject" class="button ghost">Buka</button><button id="saveProject" class="button ghost">Simpan</button><button id="previewButton" class="button ghost">Preview 5 dtk</button><button id="exportButton" class="button primary">Ekspor MP4</button></div>
   </header>
   <main class="workspace">
     <nav class="rail" aria-label="Panel editor">
@@ -24,7 +24,7 @@
     <section class="library panel">
       <div class="panel-head"><div><div class="eyebrow">PROJECT MEDIA</div><h1 id="panelTitle">Media</h1></div><button id="importButton" class="icon-button" title="Impor media">＋</button></div>
       <div id="mediaTabs" class="tabs"><button class="tab active" data-kind="photo">Foto</button><button class="tab" data-kind="audio">Lagu</button><button class="tab" data-kind="video">Referensi</button></div>
-      <div id="panelContent" class="panel-content"></div>
+      <button id="libraryButton" class="small-button">Muat koleksi bawaan</button><div id="panelContent" class="panel-content"></div>
       <div class="local-note"><span class="status-dot"></span>File diproses lokal</div>
     </section>
     <section class="stage-column">
@@ -37,6 +37,7 @@
   </main>
   <div id="toast" class="toast" role="status"></div>
   <dialog id="updateDialog" class="update-dialog"><div class="update-dialog-inner"><div class="eyebrow">MOTION STUDIO UPDATE</div><h2>Versi baru tersedia</h2><p id="updateDialogText"></p><div class="update-dialog-actions"><button id="laterUpdate" class="button ghost">Nanti</button><button id="downloadUpdate" class="button primary">Unduh installer</button></div></div></dialog>
+  <dialog id="videoDialog" class="update-dialog"><div class="update-dialog-inner"><video id="videoResult" controls></video><div class="update-dialog-actions"><button id="closeVideo" class="button primary">Tutup</button></div></div></dialog>
   <script src="composer.js"></script>
   <script src="renderer.js"></script>
 </body>

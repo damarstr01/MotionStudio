@@ -116,6 +116,7 @@ function choosePanel(name) {
   $('#panelTitle').textContent = panelName(name);
   $('#mediaTabs').style.display = ['media','audio'].includes(name) ? 'flex' : 'none';
   $('#importButton').style.display = ['media','audio'].includes(name) ? 'grid' : 'none';
+  $('#libraryButton').style.display = ['media','audio'].includes(name) ? 'block' : 'none';
   if (name === 'audio') activeKind = 'audio';
   if (name === 'media') activeKind = 'photo';
   $('.workspace').classList.toggle('composing', name === 'compose');
@@ -270,6 +271,22 @@ $('#importButton').addEventListener('click', async () => {
     }
   } catch(error) { showToast(`Pemilih file gagal dibuka: ${error.message}`); }
 });
+$('#libraryButton').addEventListener('click', async () => {
+  try {
+    const added = await api.importLibrary(activeKind);
+    project.assets = [...(project.assets || []), ...added.filter(a => !(project.assets || []).some(b => b.id === a.id))];
+    await saveQuietly(); renderAll();
+    showToast(added.length ? `${added.length} file dari koleksi ditambahkan.` : 'Tidak ada file baru di koleksi.');
+  } catch (error) { showToast(`Koleksi gagal dimuat: ${error.message}`); }
+});
+function showVideo(file) { $('#videoResult').src = fileUrl(file); $('#videoDialog').showModal(); $('#videoResult').play().catch(() => {}); }
+$('#closeVideo').addEventListener('click', () => { $('#videoResult').pause(); $('#videoDialog').close(); });
+$('#previewButton').addEventListener('click', async () => {
+  const button = $('#previewButton'); button.disabled = true;
+  try { await saveQuietly(); $('#renderStatus').textContent = 'Membuat preview...'; const result = await api.previewMp4(project); $('#renderStatus').textContent = 'Preview siap'; showVideo(result.output); }
+  catch (error) { $('#renderStatus').textContent = 'Preview gagal'; showToast(`Preview gagal: ${error.message}`); }
+  finally { button.disabled = false; }
+});
 $$('.nav-button').forEach(button => button.addEventListener('click', () => choosePanel(button.dataset.panel)));
 $$('#mediaTabs .tab').forEach(button => button.addEventListener('click', () => { activeKind=button.dataset.kind; activePanel='media'; $$('.nav-button').forEach(nav=>nav.classList.toggle('active',nav.dataset.panel==='media')); $('#panelTitle').textContent='Media'; renderPanel(); }));
 $('#exportButton').addEventListener('click', async () => {
@@ -279,7 +296,7 @@ $('#exportButton').addEventListener('click', async () => {
     const stop=api.onExportProgress(({frame,total,remaining})=>{ const pc=total?Math.min(100,Math.round(frame/total*100)):0; $('#renderProgress i').style.width=pc+'%'; $('#renderStatus').textContent=`Render ${pc}%`; $('#renderEta').textContent=Number.isFinite(remaining)?`${fmt(remaining)} tersisa`:''; });
     const result=await api.exportMp4(project); stop();
     if(result.canceled){$('#renderStatus').textContent='Ekspor dibatalkan';return;}
-    project.latestExport=result.output; await saveQuietly(); $('#renderProgress i').style.width='100%'; $('#renderStatus').textContent='Ekspor selesai'; $('#renderEta').textContent=''; showToast('MP4 berhasil diekspor.');
+    project.latestExport=result.output; await saveQuietly(); $('#renderProgress i').style.width='100%'; $('#renderStatus').textContent='Ekspor selesai'; $('#renderEta').textContent=''; showToast('MP4 berhasil diekspor.'); showVideo(result.output);
   } catch(error) { $('#renderStatus').textContent='Render gagal'; $('#renderEta').textContent=''; showToast(`Gagal ekspor: ${error.message}`); }
 });
 $('#playButton').addEventListener('click',()=>{if(!duration())return; if(playing){elapsedAtStart += (performance.now()-playStart)/1000;playing=false;$('#playButton').textContent='▶';}else{if(elapsedAtStart>=duration())elapsedAtStart=0;playStart=performance.now();playing=true;$('#playButton').textContent='Ⅱ';}});

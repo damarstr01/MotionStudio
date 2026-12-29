@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { SIZES } = require('./plan');
+const { setupRetro } = require('./retro');
 
 // Runs inside the hidden window.
 async function setup(cfg) {
@@ -171,7 +172,7 @@ async function renderCollage({ plan, photos, audio, caption, output, ffmpeg, onS
   const fonts = await Promise.all([['Barlow', 'BarlowCondensed_700Bold', 'normal'], ['Fraunces', 'Fraunces_700Bold', 'normal'], ['Fraunces', 'Fraunces_700Bold_Italic', 'italic'], ['Caveat', 'Caveat_700Bold', 'normal']].map(async ([family, file, style]) => ({ family, desc: { weight: '700', style }, url: `data:font/ttf;base64,${(await fs.readFile(path.join(__dirname, 'fonts', `${file}.ttf`))).toString('base64')}` })));
   const [w, h] = SIZES[plan.aspect] || SIZES['1:1'];
   const songStart = audio ? plan.songStart || 0 : 0;
-  const total = audio && plan.songEnd > songStart ? plan.songEnd - songStart : photos.length * (plan.secondsPerPhoto || 3);
+  const total = plan.videoSeconds || (audio && plan.songEnd > songStart ? plan.songEnd - songStart : photos.length * (plan.secondsPerPhoto || 3));
   const lyrics = plan.lyrics?.length ? plan.lyrics : caption.trim() ? [{ start: 0, end: total, text: caption }] : [];
   const sources = await Promise.all(photos.map(async file => {
     const type = { '.png': 'png', '.webp': 'webp', '.gif': 'gif', '.bmp': 'bmp' }[path.extname(file).toLowerCase()] || 'jpeg';
@@ -184,7 +185,7 @@ async function renderCollage({ plan, photos, audio, caption, output, ffmpeg, onS
   try {
     await win.loadURL('about:blank');
     const cfg = { fonts, w, h, total, lyrics, photos: sources, look, textSize: plan.textSize, kinetic: plan.style === 'kinetic', position: plan.textPosition };
-    await win.webContents.executeJavaScript(`(${setup})(${JSON.stringify(cfg)}).then(() => true)`);
+    await win.webContents.executeJavaScript(`(${plan.style === 'retro' ? setupRetro : setup})(${JSON.stringify(cfg)}).then(() => true)`);
     const sound = audio ? ['-ss', String(songStart), '-i', audio, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-c:a', 'aac', '-b:a', '192k'] : [];
     child = spawn(ffmpeg, ['-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', 'pipe:0', ...sound, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-t', String(total), '-movflags', '+faststart', '-y', output], { windowsHide: true });
     onStart?.(child);

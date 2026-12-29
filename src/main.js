@@ -260,6 +260,46 @@ ipcMain.handle('media:import', async (_event, kind) => {
   return imported;
 });
 
+// Copies the bundled references/ collection (including subfolders) into the current project.
+ipcMain.handle('media:library', async (_event, kind) => {
+  const sub = { photo: 'images', audio: 'audio', video: 'videos' }[kind];
+  const types = { photo: /\.(jpe?g|png|webp|bmp)$/i, audio: /\.(mp3|wav|m4a|aac|flac)$/i, video: /\.(mp4|mov|mkv|webm)$/i }[kind];
+  if (!sub) return [];
+  const walk = async dir => {
+    const out = [];
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...await walk(full));
+      else if (types.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+  const files = (await walk(path.join(app.getAppPath(), 'references', sub))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!files.length) return [];
+  if (!currentProject) currentProject = await saveProject(freshProject());
+  const assetsDir = path.join(await ensureProjectFolder(currentProject), 'assets');
+  const added = [];
+  for (const source of files) {
+    const name = path.basename(source);
+    if (currentProject.assets.some(a => a.kind === kind && a.name === name)) continue;
+    const ext = path.extname(source).toLowerCase();
+    const asset = { id: `asset-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`, kind, name, path: path.join(assetsDir, `${safeName(path.basename(source, ext))}-${Date.now()}-${added.length}${ext}`) };
+    await fs.writeFile(asset.path, await fs.readFile(source));
+    currentProject.assets.push(asset);
+    added.push(asset);
+  }
+  await saveProject(currentProject);
+  return added;
+});
+
+// Renders only the first 5 seconds into the project folder.
+ipcMain.handle('export:preview', async (_event, project) => {
+  const folder = project.folder || await ensureProjectFolder(project);
+  const { plan } = await resolvePlan(project);
+  const output = path.join(folder, 'exports', `preview-${Date.now()}.mp4`);
+  return renderProject({ ...project, folder, plan: { ...project.plan, videoSeconds: Math.min(5, plan.videoSeconds || 5) } }, output);
+});
+
 ipcMain.handle('skill:import', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Pilih berkas SKILL.md',
@@ -643,7 +683,7 @@ async function renderProject(project, output) {
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
   await fs.mkdir(path.dirname(output), { recursive: true });
   const { plan } = await resolvePlan(project);
-  if (plan.style === 'collage' || plan.style === 'kinetic') {
+  if (['collage', 'kinetic', 'retro'].includes(plan.style)) {
     const startedAt = Date.now();
     try {
       return await renderCollage({

@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('motionStudio', {
   listProjects: () => ipcRenderer.invoke('projects:list'),
   setProjectStatus: (id, status) => ipcRenderer.invoke('project:set-status', id, status),
   applyRevision: (project, summary) => ipcRenderer.invoke('project:apply-revision', project, summary),
+  importLibrary: kind => ipcRenderer.invoke('media:library', kind),
+  previewMp4: project => ipcRenderer.invoke('export:preview', project),
   importMedia: kind => ipcRenderer.invoke('media:import', kind),
   analyzeAudioBeats: projectId => ipcRenderer.invoke('audio:analyze-beats', projectId),
   exportMp4: project => ipcRenderer.invoke('export:mp4', project),

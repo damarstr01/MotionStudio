@@ -74,3 +74,9 @@ test('collage renders with word-by-word text', () => {
   near(result.duration, result.built.total);
   assert.strictEqual(result.built.textFiles.length, 3);
 });
+
+test('video length and retro template commands', () => {
+  const { plan } = parseCommand('durasi video nya 30 detik, template kaset');
+  assert.equal(plan.videoSeconds, 30);
+  assert.equal(plan.style, 'retro');
+});
