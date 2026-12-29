@@ -64,7 +64,7 @@ function renderAll() {
   renderPanel(); renderProperties(); renderTimeline(); renderPreview();
 }
 function panelName(panel) {
-  return ({media:'Media',audio:'Audio',text:'Teks',effects:'Efek',skills:'Skill & preset',chat:'AI Chat','api-monitor':'API Monitor',projects:'Koleksi karya'})[panel] || 'Media';
+  return ({media:'Media',audio:'Audio',compose:'Arahan',text:'Teks',effects:'Efek',skills:'Skill & preset',chat:'AI Chat','api-monitor':'API Monitor',projects:'Koleksi karya'})[panel] || 'Media';
 }
 function localPresetProposal(text) {
   const command = text.toLowerCase();
@@ -168,6 +168,7 @@ async function applyLocalProposal(index) {
   } finally { stop(); renderChatMessages(); }
 }
 function choosePanel(name) {
+  if (activePanel === 'compose') {if($('#creativePrompt'))panelDrafts.creativePrompt=$('#creativePrompt').value;if($('#effectInstructionInput'))panelDrafts.effectInstruction=$('#effectInstructionInput').value;if($('#captionInput')){panelDrafts.caption=$('#captionInput').value;panelDrafts.captionAnimation=$('#captionAnimation')?.value||'static';}}
   if (activePanel === 'effects' && $('#effectInstructionInput')) panelDrafts.effectInstruction = $('#effectInstructionInput').value;
   if (activePanel === 'text' && $('#captionInput')) {panelDrafts.caption = $('#captionInput').value;panelDrafts.captionAnimation=$('#captionAnimation')?.value||'static';}
   if (activePanel === 'chat' && $('#localCommand')) panelDrafts.chat = $('#localCommand').value;
@@ -223,8 +224,14 @@ async function renderPanel() {
     $$('[data-preset]').forEach(button => button.addEventListener('click', async () => { project.preset = button.dataset.preset; await saveQuietly(); renderAll(); showToast('Preset lokal diterapkan.'); }));
     return;
   }
-  if (activePanel === 'skills') {
-    host.innerHTML = `<div id="skillSavedTop" class="skill-saved-top"></div><div class="skill-search-row"><input id="skillSearch" class="prop-input" placeholder="Cari skill · ketik /nama-skill"><button id="refreshSkills" class="small-button" title="Pindai ulang">↻</button></div><div id="skillCatalog" class="skill-catalog"></div><div class="skill-actions"><span id="skillSelectedCount">0 dipilih</span><button id="saveSelectedSkills" class="small-button">Simpan pilihan</button><button id="importSkill" class="small-button">＋ Impor SKILL.md</button></div><div id="skillEditor" class="skill-editor"><div class="prop-note">Pilih nama skill untuk membuka instruksi.</div></div>`;
+  if (activePanel === 'compose' || activePanel === 'skills') {
+    host.innerHTML = `<label class="prop-label">Arahan video & efek</label><textarea id="creativePrompt" class="prop-input" rows="3" placeholder="Ceritakan video yang kamu mau: suasana, transisi, timing, dan aturan lainnya">${escapeHtml(panelDrafts.creativePrompt ?? project.instruction ?? project.effectInstruction ?? '')}</textarea><label class="prop-label">Teks/caption yang tampil</label><textarea id="captionInput" class="prop-input" rows="2" placeholder="Ketik teks atau lirik yang ingin ditampilkan">${escapeHtml(panelDrafts.caption ?? project.caption ?? '')}</textarea><label class="prop-label">Animasi teks</label><select id="captionAnimation" class="prop-select"><option value="static">Diam</option><option value="fade-up">Fade masuk dari bawah</option></select><div class="prop-note">Skill terpilih dan arahan di atas menjadi konteks untuk AI Chat. Preset menentukan gerakan yang bisa dirender lokal.</div><div class="skill-catalog-heading"><b>Preset efek</b></div><button class="preset-button ${project.preset==='lyric-collage'?'active':''}" data-preset="lyric-collage"><b>Lyric Collage</b><span>Foto, teks sederhana, fade</span></button><button class="preset-button ${project.preset==='zoom-fade'?'active':''}" data-preset="zoom-fade"><b>Zoom + Fade</b><span>Zoom tengah, perpindahan fade</span></button><button class="preset-button ${project.preset==='no-sideways'?'active':''}" data-preset="no-sideways"><b>No Sideways</b><span>Tidak ada gerak kamera ke samping</span></button><button id="sendCreativeToChat" class="button primary" style="width:100%;margin:4px 0 10px">Kirim arahan ke AI Chat</button><div id="skillSavedTop" class="skill-saved-top"></div><div class="skill-search-row"><input id="skillSearch" class="prop-input" placeholder="Cari skill · ketik /nama-skill"><button id="refreshSkills" class="small-button" title="Pindai ulang">↻</button></div><div id="skillCatalog" class="skill-catalog"></div><div class="skill-actions"><span id="skillSelectedCount">0 dipilih</span><button id="saveSelectedSkills" class="small-button">Simpan pilihan</button><button id="importSkill" class="small-button">＋ Impor SKILL.md</button></div><div id="skillEditor" class="skill-editor"><div class="prop-note">Pilih skill untuk konteks dan buka instruksinya.</div></div>`;
+    $('#captionAnimation').value=panelDrafts.captionAnimation||project.captionAnimation||'static';
+    $('#creativePrompt').addEventListener('input',()=>{project.instruction=$('#creativePrompt').value;project.effectInstruction=project.instruction;panelDrafts.creativePrompt=project.instruction;panelDrafts.effectInstruction=project.effectInstruction;clearTimeout(draftSaveTimer);draftSaveTimer=setTimeout(()=>saveQuietly().catch(()=>{}),450);});
+    $('#captionInput').addEventListener('input',()=>{project.caption=$('#captionInput').value;panelDrafts.caption=project.caption;renderPreview();clearTimeout(draftSaveTimer);draftSaveTimer=setTimeout(()=>saveQuietly().catch(()=>{}),450);});
+    $('#captionAnimation').addEventListener('change',()=>{project.captionAnimation=$('#captionAnimation').value;panelDrafts.captionAnimation=project.captionAnimation;saveQuietly().catch(()=>{});});
+    $('#sendCreativeToChat').addEventListener('click',()=>{queuedChatPrompt=[project.instruction||project.effectInstruction,project.caption?`Teks yang tampil: ${project.caption}`:'',`Preset: ${project.preset}`].filter(Boolean).join('\n');choosePanel('chat');});
+    $$('[data-preset]').forEach(button=>button.addEventListener('click',async()=>{project.preset=button.dataset.preset;await saveQuietly();renderPanel();renderPreview();showToast('Preset efek diterapkan.');}));
     const loadSkillCatalog = async () => {
       const list = $('#skillCatalog'); if (!list) return;
       list.innerHTML = '<div class="prop-note">Memindai folder skill…</div>';
@@ -284,7 +291,7 @@ async function renderPanel() {
     return;
   }
   if (activePanel === 'api-monitor') {
-    host.innerHTML = `<div class="api-monitor-banner"><b>API Monitor</b><span>Catatan request dan token yang digunakan Motion Studio. Sisa kuota resmi lihat dashboard penyedia.</span></div><div id="apiProviderStatus" class="api-provider-status"></div><button id="openApiForms" class="button primary" style="width:100%;margin:10px 0">Butuh API yang tersedia · tambah / atur API</button><div id="apiSettings" class="api-settings hidden"><div class="prop-note">Masukkan model ID dan API key dari dashboard penyedia. Key disimpan terenkripsi di Windows.</div><div id="aiProviderForms"></div><button id="saveAiSettings" class="button primary" style="width:100%;margin-top:8px">Simpan setelan API</button><div id="aiUsage" class="prop-note" style="margin-top:8px"></div></div><h3 class="api-history-title">Riwayat penggunaan</h3><div id="apiUsageHistory" class="api-usage-history"></div>`;
+    host.innerHTML = `<div class="api-monitor-banner"><b>API Monitor</b><span>Catatan request dan token yang digunakan Motion Studio. Sisa kuota resmi lihat dashboard penyedia.</span></div><div id="apiProviderStatus" class="api-provider-status"></div><button id="openApiForms" class="button primary" style="width:100%;margin:10px 0">Butuh API yang tersedia · tambah / atur API</button><div id="apiSettings" class="api-settings hidden"><div class="prop-note">Pilih penyedia, masukkan model ID dan API key dari dashboard-nya. Key disimpan terenkripsi di Windows.</div><label class="prop-label">Provider yang sedang diatur</label><select id="aiActiveProvider" class="prop-select" aria-label="Provider API"></select><div id="aiProviderForms"></div><button id="saveAiSettings" class="button primary" style="width:100%;margin-top:8px">Simpan setelan API</button><div id="aiUsage" class="prop-note" style="margin-top:8px"></div></div><h3 class="api-history-title">Riwayat penggunaan</h3><div id="apiUsageHistory" class="api-usage-history"></div>`;
     try {
       const settings=await api.getAiSettings(); renderAiProviderControls(settings);
       const configured=settings.providers.filter(provider=>provider.configured).length;
@@ -327,7 +334,7 @@ async function renderPanel() {
         renderChatMessages(); input.value=''; project.chatHistory=localChatMessages.filter(message=>!message.action); await saveQuietly();
         try {
           const providerIds=[$('#aiActiveProvider').value];
-          const response=await api.aiChat({providerId:$('#aiActiveProvider').value,providerIds,prompt:command,history,project:{name:project.name,preset:project.preset,status:project.status,effectInstruction:project.effectInstruction,assets:project.assets,skills:project.skills},skillNotes:project.skillNotes||{},skillPaths:[...new Set([...(project.selectedSkillPaths||[]),...[...$('#aiSkillSelect').selectedOptions].map(option=>option.value)])]});
+          const response=await api.aiChat({providerId:$('#aiActiveProvider').value,providerIds,prompt:command,history,project:{name:project.name,preset:project.preset,status:project.status,instruction:project.instruction,caption:project.caption,captionAnimation:project.captionAnimation,effectInstruction:project.effectInstruction,assets:project.assets,skills:project.skills},skillNotes:project.skillNotes||{},skillPaths:[...new Set([...(project.selectedSkillPaths||[]),...[...$('#aiSkillSelect').selectedOptions].map(option=>option.value)])]});
           localChatMessages.pop();
           for (const item of response.responses || []) {
             const provider=aiSettingsCache.providers.find(entry=>entry.id===item.providerId);
