@@ -160,7 +160,5 @@ Animate the `startOffset` attribute (`0%` -> `100%`) to scroll text along the pa
 The desktop app applies only this block; it is an approximation of the guide above.
 
 ```motion-studio
-textAnimation: fade-up
-textPosition: center
-textSize: 80
+style: kinetic
 ```

@@ -643,7 +643,7 @@ async function renderProject(project, output) {
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
   await fs.mkdir(path.dirname(output), { recursive: true });
   const { plan } = await resolvePlan(project);
-  if (plan.style === 'collage') {
+  if (plan.style === 'collage' || plan.style === 'kinetic') {
     const startedAt = Date.now();
     try {
       return await renderCollage({

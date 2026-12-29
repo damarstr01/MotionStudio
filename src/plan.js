@@ -4,7 +4,7 @@ const TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'dissolve', 'wipeleft', '
 const MOTIONS = ['zoom-in', 'zoom-out', 'still'];
 const ANIMATIONS = ['static', 'fade', 'fade-up'];
 const POSITIONS = ['top', 'center', 'bottom'];
-const STYLES = ['normal', 'collage'];
+const STYLES = ['normal', 'collage', 'kinetic'];
 const FILTERS = ['none', 'bw', 'warm', 'vintage'];
 const COLORS = ['white', 'black', 'yellow', 'red', 'pink', 'cyan'];
 const SIZES = { '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -120,6 +120,7 @@ function parseCommand(text) {
   if (size) set('textSize', { besar: 80, gede: 80, kecil: 40, sedang: 58 }[size[2]], `teks ${size[2]}`);
 
   if (take(/(tanpa|hapus)\s+(kolase|collage)/)) set('style', 'normal', 'tanpa kolase');
+  else if (take(/kinetic(\s*typography)?|kinetik/)) set('style', 'kinetic', 'gaya kinetic typography');
   else if (take(/kolase|collage/)) set('style', 'collage', 'gaya kolase');
 
   if (take(/zoom\s*(out|keluar|menjauh)/)) set('motion', 'zoom-out', 'kamera zoom out');

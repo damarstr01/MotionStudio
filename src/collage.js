@@ -49,7 +49,8 @@ async function setup(cfg) {
   }));
   const step = total / panels.length;
   const ease = x => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
-  const size = cfg.textSize || unit * 0.075;
+  const kinetic = cfg.kinetic;
+  const size = cfg.textSize || unit * (kinetic ? 0.13 : 0.075);
   const lines = lyrics.map((line, n) => {
     const words = line.text.split(/\s+/).filter(Boolean).slice(0, 24);
     const gap = Math.min(0.4, (line.end - line.start) * 0.7 / words.length);
@@ -68,6 +69,7 @@ async function setup(cfg) {
     return { ...line, items, widths, rows: widths.length };
   });
 
+  const i2 = item => lines.flatMap(l => l.items).indexOf(item);
   window.frame = t => {
     const i = Math.min(panels.length - 1, Math.floor(t / step));
     const a = panels[i], b = panels[Math.min(panels.length - 1, i + 1)];
@@ -80,6 +82,14 @@ async function setup(cfg) {
     g.fillStyle = '#d9c7a3'; g.fillRect(0, 0, w, h);
     g.translate(w / 2, h / 2); g.scale(zoom, zoom); g.rotate(-mix(a.angle, b.angle) * 0.7);
     g.translate(-mix(a.x, b.x), -mix(a.y, b.y));
+    if (kinetic) {
+      // Full-bleed photo, darkened, so the type carries the frame.
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const s = Math.max(w / a.img.width, h / a.img.height) * (1.04 + 0.08 * ((t % step) / step));
+      g.filter = cfg.look;
+      g.drawImage(a.img, (w - a.img.width * s) / 2, (h - a.img.height * s) / 2, a.img.width * s, a.img.height * s);
+      g.filter = 'none'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, w, h);
+    } else {
     g.fillStyle = paper; g.fillRect(-w * 2, -h * 2, w * (panels.length + 4), h * 4);
     panels.forEach((p, n) => {
       if (Math.abs(n - i) > 2) return;
@@ -97,6 +107,7 @@ async function setup(cfg) {
       });
       g.restore();
     });
+    }
     // Lyrics are drawn in screen space so they stay readable while the camera travels.
     g.setTransform(1, 0, 0, 1, 0, 0);
     const line = lines.find(l => t >= l.start && t < l.end);
@@ -104,6 +115,18 @@ async function setup(cfg) {
       const p = ease((t - it.at) / 0.22);
       if (t < it.at) return;
       const baseY = cfg.position === 'top' ? h * 0.14 : cfg.position === 'center' ? h / 2 - (line.rows - 1) * size * 0.7 : h * 0.86 - (line.rows - 1) * size * 1.4;
+      if (kinetic) {
+        // Each word enters its own way: from the left, from the right, or slamming in.
+        const way = i2(it) % 3;
+        g.save();
+        g.translate((w - line.widths[it.row]) / 2 + it.x + it.bw / 2 + (way === 2 ? 0 : (way ? 1 : -1) * w * 0.4 * (1 - p)), h / 2 + (it.row - (line.rows - 1) / 2) * size * 1.15);
+        const k2 = way === 2 ? 2.2 - 1.2 * p : 1;
+        g.scale(k2, k2); g.globalAlpha = p;
+        g.font = it.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = way === 2 ? '#ffd23f' : '#fff'; g.fillText(it.word, 0, 0);
+        g.restore();
+        return;
+      }
       g.save();
       g.translate((w - line.widths[it.row]) / 2 + it.x + it.bw / 2, baseY + it.row * size * 1.4 + (1 - p) * 40);
       g.rotate(it.angle); g.scale(1.25 - 0.25 * p, 1.25 - 0.25 * p); g.globalAlpha = p;
@@ -133,7 +156,7 @@ async function renderCollage({ plan, photos, audio, caption, output, ffmpeg, onS
   let child;
   try {
     await win.loadURL('about:blank');
-    const cfg = { w, h, total, lyrics, photos: sources, look, textSize: plan.textSize, position: plan.textPosition };
+    const cfg = { w, h, total, lyrics, photos: sources, look, textSize: plan.textSize, kinetic: plan.style === 'kinetic', position: plan.textPosition };
     await win.webContents.executeJavaScript(`(${setup})(${JSON.stringify(cfg)}).then(() => true)`);
     const sound = audio ? ['-ss', String(songStart), '-i', audio, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-c:a', 'aac', '-b:a', '192k'] : [];
     child = spawn(ffmpeg, ['-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', 'pipe:0', ...sound, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-t', String(total), '-movflags', '+faststart', '-y', output], { windowsHide: true });
