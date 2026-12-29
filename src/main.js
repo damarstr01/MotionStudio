@@ -423,7 +423,8 @@ async function callAiProvider(providerId, key, model, conversation, instructions
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = data.error?.message || data.error?.type || data.message || `HTTP ${response.status}`;
-    throw new Error(`API ${provider.label}: ${String(message).slice(0, 400)}`);
+    const hint = /input_mode|not supported|not found|does not exist|unsupported/i.test(String(message)) ? ` Model "${model}" sepertinya bukan model teks; pilih model lain di API Monitor.` : '';
+    throw new Error(`API ${provider.label}: ${String(message).slice(0, 400)}${hint}`);
   }
   let text = '';
   let usage = { inputTokens: 0, outputTokens: 0 };
@@ -504,7 +505,9 @@ ipcMain.handle('ai:models', async (_event, providerId) => {
   const list = providerId === 'gemini'
     ? (data.models || []).filter(model => !model.supportedGenerationMethods || model.supportedGenerationMethods.includes('generateContent')).map(model => String(model.name).replace(/^models\//, ''))
     : (data.data || []).map(model => model.id);
-  return list.filter(Boolean).sort();
+  // Voice, image, video and embedding models cannot answer the text requests this app sends.
+  const nonText = /(live|duplex|realtime|audio|tts|transcribe|whisper|speech|image|imagen|veo|sora|dall-e|embed|moderation|aqa|lyria|robotics)/i;
+  return list.filter(id => id && !nonText.test(id)).sort();
 });
 
 ipcMain.handle('ai:test', async (_event, providerId) => {
