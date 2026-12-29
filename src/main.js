@@ -19,6 +19,12 @@ let mainWindow;
 let currentProject = null;
 let renderProcess = null;
 
+function ffmpegPath() {
+  const bundled = require('ffmpeg-static');
+  if (!app.isPackaged) return bundled;
+  return bundled.replace(/app\.asar([\\/])/i, 'app.asar.unpacked$1');
+}
+
 function safeName(value) {
   return String(value || 'untitled').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim().slice(0, 80) || 'untitled';
 }
@@ -142,7 +148,7 @@ ipcMain.handle('audio:analyze-beats', async (_event, projectId) => {
   const audio = currentProject?.id === projectId ? currentProject.assets?.find(asset => asset.kind === 'audio' && asset.path) : null;
   if (!audio) throw new Error('Pilih lagu di panel Audio sebelum analisis beat.');
   const pcm = await new Promise((resolve, reject) => {
-    const child = spawn(require('ffmpeg-static'), ['-v', 'error', '-i', audio.path, '-vn', '-ac', '1', '-ar', '11025', '-f', 's16le', 'pipe:1'], { windowsHide: true });
+    const child = spawn(ffmpegPath(), ['-v', 'error', '-i', audio.path, '-vn', '-ac', '1', '-ar', '11025', '-f', 's16le', 'pipe:1'], { windowsHide: true });
     const chunks = [];
     let size = 0;
     let errorText = '';
@@ -616,7 +622,7 @@ async function renderProject(project, output) {
 
   const startedAt = Date.now();
   return await new Promise((resolve, reject) => {
-    renderProcess = spawn(require('ffmpeg-static'), args, { windowsHide: true });
+    renderProcess = spawn(ffmpegPath(), args, { windowsHide: true });
     let stderr = '';
     renderProcess.stderr.on('data', chunk => {
       const text = chunk.toString(); stderr += text;
