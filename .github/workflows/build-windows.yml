@@ -54,13 +54,27 @@ jobs:
                 force: true
               });
             } catch (error) {
-              if (error.status !== 404) throw error;
-              await github.rest.git.createRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: 'refs/tags/latest',
-                sha: context.sha
-              });
+              const refMissing = error.status === 404 ||
+                (error.status === 422 && /Reference does not exist/i.test(error.message || ''));
+              if (!refMissing) throw error;
+              try {
+                await github.rest.git.createRef({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ref: 'refs/tags/latest',
+                  sha: context.sha
+                });
+              } catch (createError) {
+                // If another build created the tag between updateRef and createRef, move it now.
+                if (createError.status !== 422) throw createError;
+                await github.rest.git.updateRef({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ref,
+                  sha: context.sha,
+                  force: true
+                });
+              }
             }
 
       - name: Publish or update rolling Windows Release
