@@ -299,6 +299,7 @@ $('#importButton').addEventListener('click', async () => {
       $('#panelTitle').textContent = 'Media'; $('#mediaTabs').style.display = 'flex';
       $$('#mediaTabs .tab').forEach(tab => tab.classList.toggle('active', tab.dataset.kind === kind));
       selectedAssetId = added[0].id;
+      if (kind === 'video') project.referenceAssetId = added[0].id;
       await saveQuietly(); renderAll();
       showToast(`${added.length} file ditambahkan dan ditampilkan di ${kind === 'photo' ? 'Foto' : kind === 'audio' ? 'Lagu' : 'Referensi'}.`);
     }
