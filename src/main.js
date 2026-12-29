@@ -226,7 +226,7 @@ ipcMain.handle('media:import', async (_event, kind) => {
       : [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }];
   const result = await dialog.showOpenDialog(mainWindow, {
     title: kind === 'audio' ? 'Pilih lagu' : kind === 'video' ? 'Pilih video referensi' : 'Pilih foto',
-    properties: ['openFile', ...(kind === 'photo' ? ['multiSelections'] : [])],
+    properties: ['openFile', 'multiSelections'],
     filters
   });
   if (result.canceled) return [];
