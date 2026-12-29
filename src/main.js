@@ -665,7 +665,8 @@ async function resolvePlan(project) {
     if (Object.keys(settings).length) { Object.assign(plan, settings); applied.push(name); }
     else guideOnly.push(name);
   }
-  const reference = (project.assets || []).find(asset => asset.kind === 'video' && asset.path);
+  const references = (project.assets || []).filter(asset => asset.kind === 'video' && asset.path);
+  const reference = references.find(asset => asset.id === project.referenceAssetId) || references[0];
   if (reference) {
     const settings = await analyzeReference(reference.path);
     if (Object.keys(settings).length) { Object.assign(plan, settings); applied.push('video referensi'); }

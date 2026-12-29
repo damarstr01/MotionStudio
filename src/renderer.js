@@ -131,8 +131,25 @@ async function renderPanel() {
     if (!list.length) {
       host.innerHTML = `<div class="media-empty"><strong>${activeKind === 'photo' ? 'Belum ada foto' : activeKind === 'audio' ? 'Belum ada lagu' : 'Belum ada video referensi'}</strong>Pilih tombol + untuk mengambil file dari Windows.</div>`;
     } else if (activeKind === 'photo' || activeKind === 'video') {
-      host.innerHTML = `<div class="media-summary">${list.length} ${activeKind === 'photo' ? 'foto' : 'referensi'} di proyek</div><div class="media-grid">${list.map(a => `<div class="media-card ${a.id === selectedAssetId ? 'selected' : ''}" data-id="${a.id}">${a.kind === 'video' ? `<video src="${fileUrl(a.path)}" preload="metadata"></video>` : `<img src="${fileUrl(a.path)}" alt="" onerror=\"this.alt='Gambar gagal dimuat'\">`}<div class="asset-name">${escapeHtml(a.name)}</div></div>`).join('')}</div>`;
-      $$('.media-card').forEach(card => card.addEventListener('click', () => { selectedAssetId = card.dataset.id; renderProperties(); renderPanel(); }));
+      const referenceId = project.referenceAssetId || list.find(asset => asset.kind === 'video')?.id;
+      host.innerHTML = `<div class="media-summary">${list.length} ${activeKind === 'photo' ? 'foto' : 'referensi'} di proyek${activeKind === 'video' ? ' · pilih satu untuk analisis gaya' : ''}</div><div class="media-grid">${list.map(a => {
+        const isReference = activeKind === 'video' && a.id === referenceId;
+        const selected = activeKind === 'video' ? isReference : a.id === selectedAssetId;
+        return `<div class="media-card ${selected ? 'selected' : ''} ${isReference ? 'reference-selected' : ''}" data-id="${a.id}">${a.kind === 'video' ? `<div class="reference-thumb"><video src="${fileUrl(a.path)}" preload="metadata" muted></video><button class="reference-play" data-preview-video="${a.id}" aria-label="Preview ${escapeHtml(a.name)}" title="Preview video">▶</button></div>` : `<img src="${fileUrl(a.path)}" alt="" onerror=\"this.alt='Gambar gagal dimuat'\">`}<div class="asset-name">${escapeHtml(a.name)}${isReference ? '<small> · dipakai sebagai referensi</small>' : ''}</div></div>`;
+      }).join('')}</div>`;
+      $$('.media-card').forEach(card => card.addEventListener('click', async () => {
+        selectedAssetId = card.dataset.id;
+        if (activeKind === 'video') project.referenceAssetId = card.dataset.id;
+        renderProperties(); renderPanel();
+        if (activeKind === 'video') {
+          try { await saveQuietly(); renderAll(); }
+          catch (error) { showToast(`Referensi video gagal disimpan: ${error.message}`); }
+        }
+      }));
+      $$('[data-preview-video]').forEach(button => button.addEventListener('click', () => {
+        const asset = list.find(item => item.id === button.dataset.previewVideo);
+        if (asset) showVideo(asset.path);
+      }));
       if(activeKind==='photo') enablePhotoDrag($$('.media-card'),card=>card.dataset.id);
     } else {
       host.innerHTML = `<div class="media-summary">${list.length} lagu di proyek</div>` + list.map(a => `<div class="list-row audio-row ${a.id === selectedAssetId ? 'selected' : ''}"><button class="audio-select" data-audio-select="${a.id}" aria-pressed="${a.id === selectedAssetId}" title="Pilih lagu"><span>♫</span><span class="row-name">${escapeHtml(a.name)}</span></button><button class="small-button" data-play="${a.id}" aria-label="Putar ${escapeHtml(a.name)}" title="Putar lagu">▶</button></div>`).join('');
