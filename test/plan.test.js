@@ -58,3 +58,19 @@ test('skill blocks and untrusted values are filtered', () => {
   assert.deepStrictEqual(parseSkillBlock('x\n```motion-studio\ntransition: wipeleft\nfilter: evil\n```\n'), { transition: 'wipeleft' });
   assert.deepStrictEqual(sanitizePlan({ transition: "fade';x", textColor: 'red:x=1', aspect: '__proto__' }), {});
 });
+
+test('bulleted lines, text position and collage command', () => {
+  const { plan } = parseCommand('• teks: Halo\n• teks kuning di tengah, kolase\n• 00:00-00:03 lirik satu');
+  assert.strictEqual(plan.caption, 'Halo');
+  assert.strictEqual(plan.textColor, 'yellow');
+  assert.strictEqual(plan.textPosition, 'center');
+  assert.strictEqual(plan.style, 'collage');
+  assert.strictEqual(plan.lyrics.length, 1);
+  assert.strictEqual(plan.songEnd, undefined);
+});
+
+test('collage renders with word-by-word text', () => {
+  const result = render({ plan: { style: 'collage', aspect: '9:16', secondsPerPhoto: 1 }, caption: 'satu dua tiga' });
+  near(result.duration, result.built.total);
+  assert.strictEqual(result.built.textFiles.length, 3);
+});

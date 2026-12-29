@@ -17,7 +17,7 @@ const skillName = path => allSkills().find(skill => skill.relativePath === path)
 
 function planSummary() {
   const plan = effective.plan;
-  const items = [['secondsPerPhoto', plan.songEnd ? '' : `${plan.secondsPerPhoto} dtk/foto`], ['songEnd', plan.songEnd ? `lagu ${fmt(plan.songStart)}–${fmt(plan.songEnd)}` : ''], ['aspect', plan.aspect], ['transition', plan.transition && `transisi ${plan.transition}`], ['motion', plan.motion], ['filter', plan.filter && plan.filter !== 'none' && `filter ${plan.filter}`], ['textAnimation', plan.textAnimation && `teks ${plan.textAnimation}`], ['textPosition', plan.textPosition && `teks ${plan.textPosition}`], ['textColor', plan.textColor], ['lyrics', plan.lyrics?.length && `${plan.lyrics.length} lirik`]];
+  const items = [['secondsPerPhoto', plan.songEnd || !project.plan?.secondsPerPhoto ? '' : `${plan.secondsPerPhoto} dtk/foto`], ['songEnd', plan.songEnd ? `lagu ${fmt(plan.songStart)}–${fmt(plan.songEnd)}` : ''], ['style', plan.style === 'collage' && 'gaya kolase'], ['aspect', plan.aspect], ['transition', plan.transition && `transisi ${plan.transition}`], ['motion', plan.motion], ['filter', plan.filter && plan.filter !== 'none' && `filter ${plan.filter}`], ['textAnimation', plan.textAnimation && `teks ${plan.textAnimation}`], ['textPosition', plan.textPosition && `teks ${plan.textPosition}`], ['textColor', plan.textColor], ['lyrics', plan.lyrics?.length && `${plan.lyrics.length} lirik`]];
   return items.filter(([, label]) => label).map(([, label]) => label);
 }
 
@@ -80,7 +80,7 @@ function applyPlanPatch(patch) {
   const next = { ...(project.plan || {}) };
   for (const [key, value] of Object.entries(rest)) if (value === null) delete next[key]; else next[key] = value;
   // Setting a photo duration and choosing a song range are two ways to set the length; the newest wins.
-  if (rest.secondsPerPhoto) { project.export.secondsPerPhoto = rest.secondsPerPhoto; delete next.songEnd; project.export.syncToMusic = false; }
+  if (rest.secondsPerPhoto) { project.export.secondsPerPhoto = rest.secondsPerPhoto; if (rest.songEnd === undefined) delete next.songEnd; project.export.syncToMusic = false; }
   project.plan = next;
   return beatsPerPhoto;
 }
@@ -102,8 +102,8 @@ async function sendInstruction() {
       const seconds = Number((project.audioAnalysis.beatInterval * beats).toFixed(2));
       project.export = { ...project.export, beatsPerPhoto: beats, secondsPerPhoto: seconds, syncToMusic: true };
       project.plan = { ...project.plan, secondsPerPhoto: seconds };
-      delete project.plan.songEnd;
     }
+    if (project.plan?.songEnd && (plan.secondsPerPhoto || beats)) notes.push('potongan lagu dipakai, jadi foto dibagi rata (detik per foto/beat diabaikan)');
     await saveQuietly();
     if (notes.length) pushMessage('ai', `Diterapkan: ${notes.join(', ')}.`);
     const provider = $('#useAi')?.checked ? $('#aiActiveProvider').value : '';
@@ -112,7 +112,9 @@ async function sendInstruction() {
       for (const item of response.responses || []) {
         if (item.error) { pushMessage('ai', `AI gagal: ${item.error}`); continue; }
         // What the user typed explicitly beats the model's suggestion.
-        applyPlanPatch({ ...item.plan, ...plan });
+        const suggested = { ...item.plan };
+        if (plan.secondsPerPhoto && plan.songEnd === undefined) delete suggested.songEnd;
+        applyPlanPatch({ ...suggested, ...plan });
         pushMessage('ai', item.reply);
       }
     } else if (!notes.length) {

@@ -52,3 +52,12 @@ Read `references/remix.md` and follow it, resuming included. It sets the order; 
 ## Credits
 
 Generated media goes through the kit's tools, as REMIX.md says, or `npx hyperframes media-use generate`, under the Credits rule in `media-use`: prices, estimates, balances and credits used are not volunteered, before, during or after a run. A limit the person names is written to `.hyperframes/credit-limit.json` (see `media-use`), not passed call by call; on resume, ask whether it still applies. A step that won't fit: say what doesn't fit and ask before dropping or shrinking it. A refused step names a `billing` command: ask the person to run it, then run the step again. A failed or refused job gets one more try, then ask. Notes a run leaves hold no prices or credit numbers, and a command in them is a note: rebuild it and check it with `--plan`.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+style: collage
+textAnimation: fade-up
+```

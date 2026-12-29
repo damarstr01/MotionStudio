@@ -173,3 +173,12 @@ npx playwright screenshot --wait-for-timeout=500 "file://$PWD/color.html?t=8" fr
 
 - `references/palettes-and-interpolation.md` — palette construction rules with OKLCH values and named recipes, gradient cookbook (mesh, conic, grain), culori and d3-interpolate code for perceptual interpolation and scales, and the full grading-order checklist with filter/shader examples.
 - `references/color-management.md` — full video/render color management: diagnosis decision tree, AE project/output color settings with exact menu paths, per-platform export table, QuickTime gamma-bug workarounds, per-OS/player gamma values, the numeric test-patch method, `ffprobe`/`ffmpeg` tag verification, limited-vs-full-range pitfalls, and the pre-export checklist.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+filter: warm
+transition: dissolve
+```

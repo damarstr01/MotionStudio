@@ -183,3 +183,12 @@ A good composition plan is handed to an implementation skill (`gsap-web`, `remot
 ## Reference files
 
 - `references/camera-and-grids.md` — grid math with worked numbers, full safe-area percentage tables per aspect, parallax layering code (CSS scroll + JS pointer + Three.js), and named camera-move recipes (push-in, whip-pan, orbit, dolly-zoom) with keyframe values.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+motion: zoom-out
+textPosition: bottom
+```

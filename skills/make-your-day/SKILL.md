@@ -28,3 +28,14 @@ Replace the ellipsis with the remaining photo paths. Add `--allow-repeat` when a
 The opening SMS transitions into a green portrait layout, spin, CD spread, portrait and trio, social post, dark status updates, story, library mosaic and grayscale cover. A second pass changes the disc and photo arrangement. A short end card closes the edit.
 
 Review a preview for crop placement and text readability. The visual cuts use the reference's timings. For a different audio track, review the cue times against the vocals and adjust the preset as needed. The visual transitions remain on the reference schedule.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+aspect: 16:9
+transition: fade
+motion: zoom-in
+filter: warm
+```

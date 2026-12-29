@@ -136,3 +136,14 @@ Sebelum melaporkan selesai kepada pengguna:
 ## Lirik dan audio
 
 Renderer menggunakan teks dan timing per scene di kode. Audio bawaan tetap di `assets/audio/default_audio.m4a`. Jika tersedia audio lagu yang sesuai, sesuaikan timing scene dengan vokalnya.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+aspect: 9:16
+textAnimation: fade-up
+textPosition: center
+textSize: 80
+```

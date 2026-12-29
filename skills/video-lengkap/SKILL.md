@@ -9,3 +9,13 @@ description: Membuat satu video motion graphics dengan menggabungkan motion-grap
 4. Pakai terminal-inserts hanya jika ada adegan terminal atau kode.
 5. Pakai article-highlights hanya jika ada artikel atau kutipan.
 6. Tampilkan rencana adegan beserta referensi gaya dari prompt-motion.com dan tunggu persetujuan sebelum membangun.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: dissolve
+motion: zoom-in
+textAnimation: fade-up
+```

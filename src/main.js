@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const os = require('node:os');
-const { sanitizePlan, parseCommand, parseSkillBlock, buildRender, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, COLORS } = require('./plan');
+const { sanitizePlan, parseCommand, parseSkillBlock, buildRender, referenceSettings, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, COLORS } = require('./plan');
 
 const APP_DIR = 'MotionStudio';
 const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/releases/tag/latest';
@@ -597,7 +597,20 @@ ipcMain.handle('project:delete-selected', async (_event, ids) => {
   return { moved };
 });
 
-// Later entries win: saved duration, then selected skills, then the user's own instructions.
+const referenceCache = new Map();
+// Reads only shape and editing tempo from the reference video.
+function analyzeReference(file) {
+  if (!referenceCache.has(file)) referenceCache.set(file, new Promise(resolve => {
+    const child = spawn(ffmpegPath(), ['-hide_banner', '-t', '120', '-i', file, '-an', '-vf', "select='gt(scene,0.3)',showinfo", '-f', 'null', '-'], { windowsHide: true });
+    let log = '';
+    child.stderr.on('data', chunk => { log += chunk.toString(); });
+    child.on('error', () => resolve({}));
+    child.on('close', code => resolve(code === 0 ? referenceSettings(log) : {}));
+  }));
+  return referenceCache.get(file);
+}
+
+// Later entries win: saved duration, then selected skills, then the reference video, then the user's own instructions.
 async function resolvePlan(project) {
   const plan = { secondsPerPhoto: Number(project.export?.secondsPerPhoto) || 3 };
   const applied = [];
@@ -609,6 +622,11 @@ async function resolvePlan(project) {
     const name = imported?.name || skillPath.split('/').slice(-2, -1)[0] || skillPath;
     if (Object.keys(settings).length) { Object.assign(plan, settings); applied.push(name); }
     else guideOnly.push(name);
+  }
+  const reference = (project.assets || []).find(asset => asset.kind === 'video' && asset.path);
+  if (reference) {
+    const settings = await analyzeReference(reference.path);
+    if (Object.keys(settings).length) { Object.assign(plan, settings); applied.push('video referensi'); }
   }
   Object.assign(plan, sanitizePlan(project.plan));
   return { plan, applied, guideOnly };

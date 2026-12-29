@@ -4,6 +4,7 @@ const TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'dissolve', 'wipeleft', '
 const MOTIONS = ['zoom-in', 'zoom-out', 'still'];
 const ANIMATIONS = ['static', 'fade', 'fade-up'];
 const POSITIONS = ['top', 'center', 'bottom'];
+const STYLES = ['normal', 'collage'];
 const FILTERS = ['none', 'bw', 'warm', 'vintage'];
 const COLORS = ['white', 'black', 'yellow', 'red', 'pink', 'cyan'];
 const SIZES = { '1:1': [1080, 1080], '9:16': [1080, 1920], '16:9': [1920, 1080] };
@@ -32,6 +33,7 @@ function sanitizePlan(input) {
   pick('textPosition', POSITIONS);
   pick('textColor', COLORS);
   pick('filter', FILTERS);
+  pick('style', STYLES);
   if (Object.hasOwn(SIZES, input.aspect)) out.aspect = input.aspect;
   const number = (key, min, max) => { if (input[key] !== undefined && input[key] !== null && input[key] !== '') { const value = clamp(input[key], min, max); if (value !== null) out[key] = value; } };
   number('transitionSeconds', 0.1, 2);
@@ -62,7 +64,8 @@ function parseCommand(text) {
   const notes = [];
   const lyrics = [];
   const rest = [];
-  for (const line of String(text || '').split(/\r?\n/)) {
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.replace(/^\s*(?:[•●▪◦‣*]|-(?=\s))\s*/, '');
     const lyric = line.match(LYRIC_LINE);
     const caption = line.match(/^\s*(?:teks|text|caption|tulisan)\s*[:=]\s*(.*)$/i);
     if (lyric && toSeconds(lyric[2]) > toSeconds(lyric[1])) lyrics.push({ start: toSeconds(lyric[1]), end: toSeconds(lyric[2]), text: lyric[3] });
@@ -108,12 +111,16 @@ function parseCommand(text) {
   const textFade = take(/(teks|text|lirik|caption)\s+(fade[\s-]*up|muncul\s+dari\s+bawah|fade\s*(in|masuk)?|diam)/);
   if (textFade) set('textAnimation', /up|bawah/.test(textFade[2]) ? 'fade-up' : /diam/.test(textFade[2]) ? 'static' : 'fade', `animasi teks: ${textFade[2]}`);
   else if (take(/fade[\s-]*up/)) set('textAnimation', 'fade-up', 'teks fade-up');
-  const position = take(/(teks|text|lirik|caption)\s+(di\s*)?(atas|tengah|bawah)/);
+  // Matched without consuming, so a colour or size between "teks" and the position is still read below.
+  const position = command.match(/(teks|text|lirik|caption)\s+(?:(?:warna\s+)?(?:putih|hitam|kuning|merah|pink|cyan|besar|gede|kecil|sedang)\s+)*(di\s*)?(atas|tengah|bawah)/);
   if (position) set('textPosition', { atas: 'top', tengah: 'center', bawah: 'bottom' }[position[3]], `teks di ${position[3]}`);
   const color = take(/(teks|text|lirik|caption)\s+(warna\s+)?(putih|hitam|kuning|merah|pink|cyan)/);
   if (color) set('textColor', { putih: 'white', hitam: 'black', kuning: 'yellow', merah: 'red', pink: 'pink', cyan: 'cyan' }[color[3]], `teks ${color[3]}`);
   const size = take(/(teks|text|lirik|caption)\s+(besar|gede|kecil|sedang)/);
   if (size) set('textSize', { besar: 80, gede: 80, kecil: 40, sedang: 58 }[size[2]], `teks ${size[2]}`);
+
+  if (take(/(tanpa|hapus)\s+(kolase|collage)/)) set('style', 'normal', 'tanpa kolase');
+  else if (take(/kolase|collage/)) set('style', 'collage', 'gaya kolase');
 
   if (take(/zoom\s*(out|keluar|menjauh)/)) set('motion', 'zoom-out', 'kamera zoom out');
   else if (take(/(tanpa|jangan|no)\s*(ada\s*)?(zoom|gerak)|diam\s*aja|foto\s+diam/)) set('motion', 'still', 'foto diam');
@@ -131,6 +138,25 @@ function parseCommand(text) {
   if (beats) { plan.beatsPerPhoto = Number(beats[1]) || 2; notes.push(`durasi foto ikut beat (${plan.beatsPerPhoto} beat)`); }
 
   return { plan, notes };
+}
+
+// Turns an FFmpeg log (with showinfo scene cuts) of a reference video into settings.
+function referenceSettings(log) {
+  const out = {};
+  const size = log.match(/Video: .*?, (\d{2,5})x(\d{2,5})/);
+  if (size) {
+    let ratio = size[1] / size[2];
+    if (/rotation of -?(90|270)/.test(log)) ratio = 1 / ratio;
+    out.aspect = ratio < 0.8 ? '9:16' : ratio > 1.3 ? '16:9' : '1:1';
+  }
+  const time = log.match(/Duration: (\d+):(\d+):([\d.]+)/);
+  const cuts = (log.match(/pts_time:/g) || []).length;
+  if (time && cuts) {
+    const duration = Math.min(120, Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3]));
+    out.secondsPerPhoto = clamp(duration / (cuts + 1), 0.3, 60);
+    out.transition = 'cut';
+  }
+  return out;
 }
 
 // A SKILL.md can carry render settings in a fenced block:
@@ -193,8 +219,17 @@ function buildRender({ plan = {}, photos, audio, caption = '', textDir, output, 
   for (const photo of photos) args.push('-loop', '1', '-framerate', String(fps), '-t', String(clipSeconds), '-i', photo);
   if (audio) args.push('-ss', String(songStart), '-i', audio);
 
+  const collage = plan.style === 'collage';
+  const even = value => Math.round(value / 2) * 2;
+  const [cw, ch] = [even(w * 0.76), even(h * 0.66)];
+  const border = even(w * 0.025);
+  // Collage: each photo becomes a tilted paper card on a paper-coloured sheet.
+  const prepare = i => collage
+    ? `[${i}:v]scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},setsar=1,pad=${cw + border * 2}:${ch + border * 2}:${border}:${border}:color=white,format=rgba,rotate=${i % 2 ? 0.05 : -0.05}:ow=rotw(0.05):oh=roth(0.05):c=none[card${i}];color=c=0x${['d9c7a3', 'c9d3c0', 'd8b7ad'][i % 3]}:s=${w}x${h}:r=${fps}:d=${clipSeconds}[paper${i}];[paper${i}][card${i}]overlay=(W-w)/2:(H-h)/2:shortest=1,`
+    : `[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},`;
+
   const filters = photos.map((_photo, i) =>
-    `[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${w}x${h}:fps=${fps},trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,fps=${fps},setsar=1${look},format=yuv420p[v${i}]`);
+    `${prepare(i)}zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${w}x${h}:fps=${fps},trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,fps=${fps},setsar=1${look},format=yuv420p[v${i}]`);
   let current = 'v0';
   if (count > 1 && !fadeFrames) {
     filters.push(`${photos.map((_p, i) => `[v${i}]`).join('')}concat=n=${count}:v=1:a=0[joined]`);
@@ -212,8 +247,15 @@ function buildRender({ plan = {}, photos, audio, caption = '', textDir, output, 
   // Timed lyrics replace the always-on caption.
   const texts = lyrics.length ? lyrics.filter(line => line.start < total) : caption.trim() ? [{ start: 0, end: total, text: caption }] : [];
   const fontSize = plan.textSize || 58;
+  // Collage reveals the words one by one within the first 70% of each line.
+  const shown = !collage ? texts : texts.flatMap(line => {
+    const words = line.text.split(/\s+/).filter(Boolean).slice(0, 40);
+    const end = Math.min(line.end, total);
+    const step = Math.min(0.4, (end - line.start) * 0.7 / words.length);
+    return words.map((_word, n) => ({ start: line.start + n * step, end: n === words.length - 1 ? end : line.start + (n + 1) * step, text: words.slice(0, n + 1).join(' ') }));
+  });
   const baseY = { top: 'h*0.12', center: '(h-text_h)/2', bottom: 'h*0.80-text_h/2' }[plan.textPosition] || 'h*0.80-text_h/2';
-  texts.forEach((line, i) => {
+  shown.forEach((line, i) => {
     const file = `${textDir}/text-${i}.txt`;
     textFiles.push({ file, text: wrapText(line.text, Math.max(8, Math.floor(w / (fontSize * 0.55)))) });
     const animation = plan.textAnimation || 'static';
@@ -235,4 +277,4 @@ function buildRender({ plan = {}, photos, audio, caption = '', textDir, output, 
   return { args, textFiles, total, fps, secondsPerPhoto: clipSeconds, width: w, height: h };
 }
 
-module.exports = { toSeconds, sanitizePlan, parseCommand, parseSkillBlock, buildRender, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, COLORS, SIZES };
+module.exports = { toSeconds, sanitizePlan, parseCommand, parseSkillBlock, referenceSettings, buildRender, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, STYLES, COLORS, SIZES };

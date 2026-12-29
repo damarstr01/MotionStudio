@@ -112,3 +112,12 @@ Springs (mass / stiffness / damping) self-determine duration and feel more physi
 - `references/easing-curves.md` — named cubic-bezier library with exact values, spring configs (Framer/react-spring/iOS), and per-element-type duration guidance.
 - `references/easing-graph-editor.md` — After Effects Graph Editor craft: speed graph vs value graph, easing handles and influence/velocity numbers, and step-by-step snappy, overshoot, anticipation, and bounce recipes.
 - `references/twelve-principles.md` — all 12 Disney principles, each with a concrete, numeric motion-graphics example.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: slideleft
+transitionSeconds: 0.35
+```

@@ -39,6 +39,7 @@ Turn the user's actual recording into a playable, synchronized MP4. Respond in t
 The desktop app applies only this block; it is an approximation of the guide above.
 
 ```motion-studio
+style: collage
 transition: slideleft
 motion: zoom-in
 filter: warm

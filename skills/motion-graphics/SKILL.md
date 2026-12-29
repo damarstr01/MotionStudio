@@ -190,3 +190,13 @@ The gate rejects hard failures, any category below 8/10, average below 8.5, modi
 - End with a stable editor hold.
 - Typecheck or run the smallest meaningful build validation.
 - Deliver MP4 with exact dimensions, duration, render command, and editor placement note only after authorization.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: wipeleft
+motion: zoom-in
+textAnimation: fade-up
+```

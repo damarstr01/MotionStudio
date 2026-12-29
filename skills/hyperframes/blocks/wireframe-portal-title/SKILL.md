@@ -70,3 +70,13 @@ Read at runtime via `window.__hyperframes.getVariables()`; declared on the compo
 1. Keep `data-composition-variables` a single-quoted attribute with plain `"` JSON. Never save it through Studio's Design panel.
 2. Do not put `<canvas>` in static markup; create it at runtime.
 3. Keep every visual state a function of t; seek-safety is what makes the block renderable.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: circleopen
+textAnimation: fade-up
+textPosition: center
+```

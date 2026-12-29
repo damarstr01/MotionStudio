@@ -141,3 +141,13 @@ Revise privately until the gate passes.
 - `interpolate()` input ranges must be strictly increasing.
 - Keep worlds moderate; large blurred/shadowed layers are expensive and usually violate the visual rules.
 - Use tabular numerals for ticking data.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: dissolve
+transitionSeconds: 0.8
+motion: zoom-in
+```

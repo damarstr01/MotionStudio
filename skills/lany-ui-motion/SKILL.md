@@ -24,3 +24,14 @@ python "<SKILL_DIR>/scripts/render.py" --config "project/config.json" --out "pro
 Use `--preview "project/contact.jpg"` to inspect keyframes before rendering. Use `--ffmpeg <path>` when needed. The renderer refuses to overwrite existing output. The default is 25 seconds at 30 fps and 1080×1080. `--size` changes the square export size.
 
 Review the contact sheet and final playback for face crops, text overflow, scene boundaries and audio alignment. The built-in motion is an approximation of the reference. Adjust cue times and framing to the actual track and photos.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+aspect: 1:1
+transition: slideup
+textAnimation: fade-up
+textPosition: center
+```

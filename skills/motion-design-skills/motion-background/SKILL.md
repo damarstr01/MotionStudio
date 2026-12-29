@@ -277,3 +277,12 @@ npx playwright screenshot --wait-for-timeout=600 "file://$PWD/bg.html?t=12" fram
 ## Reference files
 
 - `references/background-recipes.md` — fuller drop-in implementations: a richer multi-blob CSS mesh with blur, the complete Three.js aurora shader with mouse parallax and a true seamless-loop time wrap, a grid-optimized constellation field with mouse repulsion, a perfectly-looping noise-flow technique, and a complete reduced-motion + offscreen-pause manager wrapping all of them.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+style: collage
+motion: zoom-out
+```

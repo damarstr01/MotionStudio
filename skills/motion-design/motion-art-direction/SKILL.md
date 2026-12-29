@@ -112,3 +112,13 @@ Any "no" is a direction defect, not a craft preference — fix it before polishi
 ## Reference files
 
 - `references/direction-playbook.md` — worked examples of the motion-language spec for five tone cells, a full brief template, a shot-by-shot direction-notes template with example entries, brand→motion translation tables, an easing-vocabulary cheat sheet, and a complete pre-render direction checklist.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: fade
+motion: zoom-in
+textAnimation: fade-up
+```
