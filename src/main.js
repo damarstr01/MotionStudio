@@ -684,7 +684,7 @@ async function renderProject(project, output) {
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
   await fs.mkdir(path.dirname(output), { recursive: true });
   const { plan } = await resolvePlan(project);
-  if (['collage', 'kinetic', 'retro'].includes(plan.style)) {
+  if (['collage', 'kinetic', 'retro', 'film'].includes(plan.style)) {
     const startedAt = Date.now();
     try {
       return await renderCollage({

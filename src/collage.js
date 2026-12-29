@@ -7,6 +7,7 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { SIZES } = require('./plan');
 const { setupRetro } = require('./retro');
+const { setupFilm } = require('./film');
 
 // Runs inside the hidden window.
 async function setup(cfg) {
@@ -185,7 +186,7 @@ async function renderCollage({ plan, photos, audio, caption, output, ffmpeg, onS
   try {
     await win.loadURL('about:blank');
     const cfg = { fonts, w, h, total, lyrics, photos: sources, look, textSize: plan.textSize, kinetic: plan.style === 'kinetic', position: plan.textPosition };
-    await win.webContents.executeJavaScript(`(${plan.style === 'retro' ? setupRetro : setup})(${JSON.stringify(cfg)}).then(() => true)`);
+    await win.webContents.executeJavaScript(`(${plan.style === 'film' ? setupFilm : plan.style === 'retro' ? setupRetro : setup})(${JSON.stringify(cfg)}).then(() => true)`);
     const sound = audio ? ['-ss', String(songStart), '-i', audio, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-c:a', 'aac', '-b:a', '192k'] : [];
     child = spawn(ffmpeg, ['-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', 'pipe:0', ...sound, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-t', String(total), '-movflags', '+faststart', '-y', output], { windowsHide: true });
     onStart?.(child);
