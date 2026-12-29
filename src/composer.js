@@ -155,7 +155,7 @@ async function makeVideo() {
 async function renderComposer(host) {
   const open = $('#composerInput');
   if (open) { drawComposer(); return; }
-  host.innerHTML = `<div class="composer"><div id="chatLog" class="chat-thread"></div><div id="skillEditor" class="skill-editor hidden"></div><div id="planChips" class="chip-row"></div><div id="skillChips" class="chip-row"></div><div id="suggest" class="suggest"></div><textarea id="composerInput" class="prop-input composer-input" rows="3" placeholder="Arahan, transisi, teks, lirik… atau / untuk skill"></textarea><label id="aiRow" class="ai-clear-key hidden"><input id="useAi" type="checkbox" checked> Pakai AI (makan token) <select id="aiActiveProvider" class="prop-select"></select></label><div class="composer-actions"><button id="sendInstruction" class="button ghost">Terapkan (Enter)</button><button id="makeVideo" class="button primary">Buat video</button><button id="importSkill" class="small-button">＋ SKILL.md</button></div></div>`;
+  host.innerHTML = `<div class="composer"><div id="chatLog" class="chat-thread"></div><div id="skillEditor" class="skill-editor hidden"></div><div id="planChips" class="chip-row"></div><div id="skillChips" class="chip-row"></div><div id="suggest" class="suggest"></div><textarea id="composerInput" class="prop-input composer-input" rows="3" placeholder="Arahan, transisi, teks, lirik… atau / untuk skill"></textarea><label id="aiRow" class="ai-clear-key hidden"><input id="useAi" type="checkbox" checked> Pakai AI (makan token) <select id="aiActiveProvider" class="prop-select"></select></label><div class="composer-actions"><button id="sendInstruction" class="button ghost">Terapkan (Enter)</button><button id="makeVideo" class="button primary">Buat video</button><button id="presetCollage" class="small-button">Preset Lyric Collage</button><button id="importSkill" class="small-button">＋ SKILL.md</button></div></div>`;
   const input = $('#composerInput');
   input.value = composerDraft;
   input.addEventListener('input', () => { composerDraft = input.value; suggestSkills(); });
@@ -167,6 +167,15 @@ async function renderComposer(host) {
   });
   $('#sendInstruction').addEventListener('click', sendInstruction);
   $('#makeVideo').addEventListener('click', makeVideo);
+  $('#presetCollage').addEventListener('click', async () => {
+    const path = 'skills/lyric-collage-byinternlab/SKILL.md';
+    project.selectedSkillPaths = [...new Set([...skillPathsSelected(), path])].filter(item => item !== 'skills/kinetic-typography/SKILL.md');
+    // An earlier typed style would override the skill, so the preset sets it directly.
+    project.plan = { ...(project.plan || {}), style: 'collage', aspect: '1:1', filter: 'warm' };
+    if (!input.value.trim()) input.value = composerDraft = 'potong lagu 00:30-00:35\n00:00-00:02 lirik baris pertama\n00:02-00:05 lirik baris kedua';
+    await saveQuietly(); renderAll(); input.focus();
+    showToast('Preset terpasang. Ganti waktu dan liriknya, tekan Enter, lalu Buat video.');
+  });
   $('#importSkill').addEventListener('click', async () => {
     const skill = await api.importSkill();
     if (!skill) return;
