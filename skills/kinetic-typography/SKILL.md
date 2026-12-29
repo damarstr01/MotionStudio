@@ -154,3 +154,13 @@ Animate the `startOffset` attribute (`0%` -> `100%`) to scroll text along the pa
 ## Reference files
 
 - `references/reveal-recipes.md` — copy-paste reveal cookbook: mask/blur/clip/char-stagger in CSS, GSAP SplitText timelines, Framer Motion staggered variants, Remotion per-character interpolation, variable-font keyframes, and a screen-reader-safe split helper.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+textAnimation: fade-up
+textPosition: center
+textSize: 80
+```

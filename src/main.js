@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const os = require('node:os');
+const { sanitizePlan, parseCommand, parseSkillBlock, buildRender, TRANSITIONS, MOTIONS, ANIMATIONS, POSITIONS, FILTERS, COLORS } = require('./plan');
 
 const APP_DIR = 'MotionStudio';
 const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/releases/tag/latest';
@@ -304,7 +305,7 @@ ipcMain.handle('skills:list', async () => {
       const folderName = pieces.length > 1 ? pieces[pieces.length - 2] : path.basename(root);
       const name = frontmatterValue(frontmatter, 'name') || folderName;
       const description = frontmatterValue(frontmatter, 'description') || 'Panduan skill lokal.';
-      result.push({ name, description, relativePath: `${path.basename(root)}/${file.relative.replace(/\\/g, '/')}`, supported: false });
+      result.push({ name, description, relativePath: `${path.basename(root)}/${file.relative.replace(/\\/g, '/')}`, supported: Object.keys(parseSkillBlock(body)).length > 0 });
     }
   }
   const unique = new Map();
@@ -409,14 +410,14 @@ async function callAiProvider(providerId, key, model, conversation, instructions
   let body;
   if (providerId === 'openai') {
     headers.Authorization = `Bearer ${key}`;
-    body = { model, instructions, input: conversation, store: false, max_output_tokens: 900 };
+    body = { model, instructions, input: conversation, store: false, max_output_tokens: 4000 };
   } else if (providerId === 'anthropic') {
     headers['x-api-key'] = key;
     headers['anthropic-version'] = '2023-06-01';
-    body = { model, max_tokens: 900, system: instructions, messages: [{ role: 'user', content: conversation }] };
+    body = { model, max_tokens: 4000, system: instructions, messages: [{ role: 'user', content: conversation }] };
   } else {
     headers['x-goog-api-key'] = key;
-    body = { model, input: conversation, system_instruction: instructions, store: false, generation_config: { max_output_tokens: 900 } };
+    body = { model, input: conversation, system_instruction: instructions, store: false, generation_config: { max_output_tokens: 4000 } };
   }
   const response = await fetch(provider.endpoint, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
   const data = await response.json().catch(() => ({}));
@@ -449,20 +450,21 @@ ipcMain.handle('ai:chat', async (_event, input) => {
   const prompt = String(input?.prompt || '').trim().slice(0, 12000);
   if (!prompt) throw new Error('Tulis instruksi terlebih dahulu.');
   const history = (Array.isArray(input?.history) ? input.history : []).filter(item => ['local', 'ai'].includes(item.role) && item.text).slice(-12);
-  const historyText = history.map(item => `${item.role === 'ai' ? 'Assistant' : 'User'}: ${String(item.text).slice(0, 4000)}`).join('\n');
+  const historyText = history.map(item => `${item.role === 'ai' ? 'Assistant' : 'User'}: ${String(item.text).slice(0, 1500)}`).join('\n').slice(-5000);
   const project = input?.project || {};
   const projectText = `\nPROJECT: ${String(project.name || '').slice(0, 100)}; preset=${String(project.preset || '')}; status=${String(project.status || '')}; effect instruction=${String(project.effectInstruction || '').slice(0, 3000)}; assets=${(project.assets || []).slice(0, 40).map(asset => `${asset.kind}:${String(asset.name).slice(0, 100)}`).join(', ')}`;
-  const selected = [...new Set(Array.isArray(input?.skillPaths) ? input.skillPaths : [])].slice(0, 3);
+  const selected = [...new Set(Array.isArray(input?.skillPaths) ? input.skillPaths : [])].slice(0, 30);
+  // Every selected skill gets an equal share so the request itself is never cut off.
+  const skillBudget = Math.min(12000, Math.floor(36000 / Math.max(1, selected.length)));
   const skillText = [];
   for (const skillPath of selected) {
     const customContent = input?.skillNotes && typeof input.skillNotes[skillPath] === 'string' ? input.skillNotes[skillPath] : '';
     const importedContent = (project.skills || []).find(skill => skill.relativePath === skillPath)?.content || '';
-    const content = (customContent || importedContent || await getSkillText(skillPath)).slice(0, 12000);
+    const content = (customContent || importedContent || await getSkillText(skillPath)).slice(0, skillBudget);
     if (content) skillText.push(`\nSKILL REFERENCE (${skillPath}):\n${content}`);
   }
-  const instructions = 'You are Motion Studio, an assistant for a local motion-graphics video editor. Do not execute code or claim that you changed files. Propose only one supported preset: lyric-collage, zoom-fade, no-sideways, or null if the request needs features not implemented. Return only valid JSON with fields reply (short Indonesian explanation), preset (one enum or null), and summary (short revision title). Ask for clarification in reply if needed; set preset null in that case.';
+  const instructions = `You are Motion Studio, an assistant for a local photo+music video editor. Do not execute code or claim that you changed files. Follow the SKILL REFERENCES as far as the render settings below allow, and say briefly in reply which parts of them the app cannot do. Return only valid JSON: {"reply": short Indonesian explanation, "summary": short revision title, "plan": object}. Allowed plan keys (include only what should change): transition (${TRANSITIONS.join('|')}), transitionSeconds (0.1-2), motion (${MOTIONS.join('|')}), secondsPerPhoto (0.3-60), songStart and songEnd (seconds or "mm:ss"), aspect (1:1|9:16|16:9), filter (${FILTERS.join('|')}), caption (string), lyrics ([{start,end,text}], times relative to the video, only from text the user supplied), textAnimation (${ANIMATIONS.join('|')}), textPosition (${POSITIONS.join('|')}), textSize (24-140), textColor (${COLORS.join('|')}). Never invent lyrics or timestamps.`;
   const conversation = `${historyText}\n${projectText}\n${skillText.join('\n')}\nUSER REQUEST: ${prompt}`.slice(-48000);
-  const presets = new Set(['lyric-collage', 'zoom-fade', 'no-sideways']);
   const results = await Promise.all(requestedIds.map(async providerId => {
     try {
       const saved = store.providers?.[providerId] || {};
@@ -478,12 +480,31 @@ ipcMain.handle('ai:chat', async (_event, input) => {
       store.providers[providerId] = { ...saved, usage };
       let parsed = null;
       try { const match = result.text.match(/\{[\s\S]*\}/); if (match) parsed = JSON.parse(match[0]); } catch {}
-      return { providerId, reply: String(parsed?.reply || result.text).slice(0, 5000), proposal: presets.has(parsed?.preset) ? { preset: parsed.preset, summary: String(parsed.summary || parsed.preset).slice(0, 300) } : null, usage: { requests: usage.requests, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, lastAt: usage.lastAt }, requestUsage: result.usage };
+      return { providerId, reply: String(parsed?.reply || result.text).slice(0, 5000), plan: sanitizePlan(parsed?.plan), summary: String(parsed?.summary || '').slice(0, 300), usage: { requests: usage.requests, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, lastAt: usage.lastAt }, requestUsage: result.usage };
     } catch (error) { return { providerId, error: String(error.message || error).slice(0, 500) }; }
   }));
   await fs.writeFile(aiSettingsFile(), JSON.stringify(store, null, 2), 'utf8');
   if (results.every(result => result.error)) throw new Error(results.map(result => `${result.providerId}: ${result.error}`).join(' · '));
   return { responses: results };
+});
+
+ipcMain.handle('ai:models', async (_event, providerId) => {
+  const provider = AI_PROVIDERS.find(item => item.id === providerId);
+  if (!provider) throw new Error('Penyedia AI tidak dikenal.');
+  const saved = (await readAiStore()).providers?.[providerId] || {};
+  if (!saved.encryptedKey) throw new Error('Simpan API key terlebih dahulu.');
+  const key = (await safeStorage.decryptStringAsync(Buffer.from(saved.encryptedKey, 'base64'))).result;
+  const url = { openai: 'https://api.openai.com/v1/models', anthropic: 'https://api.anthropic.com/v1/models?limit=100', gemini: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200' }[providerId];
+  const headers = providerId === 'openai' ? { Authorization: `Bearer ${key}` }
+    : providerId === 'anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
+      : { 'x-goog-api-key': key };
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`${provider.label}: ${String(data.error?.message || `HTTP ${response.status}`).slice(0, 300)}`);
+  const list = providerId === 'gemini'
+    ? (data.models || []).filter(model => !model.supportedGenerationMethods || model.supportedGenerationMethods.includes('generateContent')).map(model => String(model.name).replace(/^models\//, ''))
+    : (data.data || []).map(model => model.id);
+  return list.filter(Boolean).sort();
 });
 
 ipcMain.handle('ai:test', async (_event, providerId) => {
@@ -573,52 +594,38 @@ ipcMain.handle('project:delete-selected', async (_event, ids) => {
   return { moved };
 });
 
+// Later entries win: saved duration, then selected skills, then the user's own instructions.
+async function resolvePlan(project) {
+  const plan = { secondsPerPhoto: Number(project.export?.secondsPerPhoto) || 3 };
+  const applied = [];
+  const guideOnly = [];
+  for (const skillPath of project.selectedSkillPaths || []) {
+    const imported = (project.skills || []).find(skill => skill.relativePath === skillPath);
+    const text = project.skillNotes?.[skillPath] || imported?.content || await getSkillText(skillPath);
+    const settings = parseSkillBlock(text);
+    const name = imported?.name || skillPath.split('/').slice(-2, -1)[0] || skillPath;
+    if (Object.keys(settings).length) { Object.assign(plan, settings); applied.push(name); }
+    else guideOnly.push(name);
+  }
+  Object.assign(plan, sanitizePlan(project.plan));
+  return { plan, applied, guideOnly };
+}
+
+ipcMain.handle('plan:resolve', (_event, project) => resolvePlan(project));
+ipcMain.handle('plan:parse', (_event, text) => parseCommand(String(text || '').slice(0, 12000)));
+
 async function renderProject(project, output) {
   if (renderProcess) throw new Error('Render sedang berjalan.');
   const photos = (project.assets || []).filter(a => a.kind === 'photo' && a.path);
   const audio = (project.assets || []).find(a => a.kind === 'audio' && a.path);
-  if (!photos.length) throw new Error('Tambahkan setidaknya satu foto terlebih dahulu.');
   await fs.mkdir(path.dirname(output), { recursive: true });
-  const fps = 30;
-  const w = 1080;
-  const h = 1080;
-  const seconds = Math.max(2, Number(project.export?.secondsPerPhoto) || 3);
-  const frames = Math.round(seconds * fps);
-  const fade = 0.45;
-  const args = [];
-  for (const photo of photos) args.push('-loop', '1', '-t', String(seconds), '-i', photo.path);
-  if (audio) args.push('-i', audio.path);
-  const filters = [];
-  for (let i = 0; i < photos.length; i++) {
-    filters.push(`[${i}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},zoompan=z='min(zoom+0.00035,1.08)':d=${frames}:s=${w}x${h}:fps=${fps},setsar=1,format=yuv420p[v${i}]`);
-  }
-  let current = 'v0';
-  let total = seconds;
-  for (let i = 1; i < photos.length; i++) {
-    const next = `mix${i}`;
-    const offset = Math.max(0, total - fade);
-    filters.push(`[${current}][v${i}]xfade=transition=fade:duration=${fade}:offset=${offset}[${next}]`);
-    current = next;
-    total += seconds - fade;
-  }
-  if (project.caption) {
-    const captionFile = path.join(project.folder, 'export-caption.txt');
-    await fs.writeFile(captionFile, project.caption, 'utf8');
-    const captionPath = captionFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-    const captionMotion = project.captionAnimation === 'fade-up'
-      ? ":alpha='min(t/0.55\\,1)':y='h*0.76+60*(1-min(t/0.55\\,1))'"
-      : ':y=h*0.76';
-    filters.push(`[${current}]drawtext=textfile='${captionPath}':font='Segoe UI':fontcolor=white:fontsize=54:shadowcolor=black@0.7:shadowx=2:shadowy=2:x=(w-text_w)/2${captionMotion}[vfinal]`);
-    current = 'vfinal';
-  }
-  if (audio) {
-    const audioIndex = photos.length;
-    filters.push(`[${audioIndex}:a]atrim=duration=${total},asetpts=PTS-STARTPTS[aout]`);
-  }
-  args.push('-filter_complex', filters.join(';'), '-map', `[${current}]`);
-  if (audio) args.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '192k');
-  else args.push('-an');
-  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', '-y', output);
+  const { plan } = await resolvePlan(project);
+  const fontFile = process.platform === 'win32' ? `${(process.env.WINDIR || 'C:/Windows').replace(/\\/g, '/')}/Fonts/segoeui.ttf` : '';
+  const { args, textFiles, total, fps } = buildRender({
+    plan, photos: photos.map(a => a.path), audio: audio?.path, caption: project.caption || '',
+    textDir: project.folder.replace(/\\/g, '/'), output, fontFile
+  });
+  for (const item of textFiles) await fs.writeFile(item.file, item.text, 'utf8');
 
   const startedAt = Date.now();
   return await new Promise((resolve, reject) => {

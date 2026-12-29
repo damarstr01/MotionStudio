@@ -33,3 +33,15 @@ Turn the user's actual recording into a playable, synchronized MP4. Respond in t
 - Retain source, selection, analysis, assets, per-word timing, seed, camera keys, render code changes and approved MP4 together. Use durable project storage where available. Offer an editable project on request. Do not promise persistence of scratch work.
 - For an approved opening, preserve the matching MP4 video stream with journey.py --extend. Check decoded opening frames, the join and the ending. Use the complete original audio once. If the preview came from the middle of a longer requested edit, position it at the correct offset instead of prepending it. Never claim an exact match without comparing.
 - Deliver only the requested playable file and any specifically requested extras. Mention consequential uncertainties or deviations. If rendering is blocked, explain the exact limitation, preserve reusable work and distinguish unfinished work from a completed MP4. No automatic publishing, panel updates, messages or external uploads.
+
+## Motion Studio render settings
+
+The desktop app applies only this block; it is an approximation of the guide above.
+
+```motion-studio
+transition: slideleft
+motion: zoom-in
+filter: warm
+textAnimation: fade-up
+textPosition: center
+```

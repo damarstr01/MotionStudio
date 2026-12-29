@@ -21,7 +21,7 @@ The app checks the public `latest` Release at startup and shows a dialog when it
 
 - Import photos, one audio file, and a local video reference.
 - Create and save local projects.
-- Apply local Lyric Collage, Zoom + Fade, or No Sideways presets; save project-specific effect instructions.
+- One **Arahan** input for transitions, motion, filters, aspect ratio (1:1, 9:16, 16:9), photo duration, song range, caption, timed lyrics and skills (`/`).
 - Analyze a selected song's tempo and set photo duration to one, two, or four beats per photo.
 - Scan `skills/**/SKILL.md` recursively, edit project-specific instructions for discovered or imported skills, and select them as AI context. The packaged app includes skills committed to the repository at build time.
 - Sort the Karya collection by Draft, Revisi, or Final; mark each project, keep numbered revision exports, and send deleted projects to the Recycle Bin.
@@ -30,13 +30,21 @@ The app checks the public `latest` Release at startup and shows a dialog when it
 - Export a square H.264/AAC MP4 slideshow locally.
 - Keep source media in the project asset folder.
 
-Skill guides are catalogued as reference documents; the app does not execute arbitrary skill scripts or automatically turn every guide into a rendering workflow. Current render support is a square photo slideshow with centered zoom, fade transitions, beat-based photo duration, optional audio, and a static or fade-up caption. Per-word lyric timing, paper-cutout collage, and full HyperFrames workflows are not implemented.
+Skills never execute code. Local rendering applies only a fenced `motion-studio` block inside a `SKILL.md`; the rest of the guide is context for the optional AI. Per-word lyric timing, paper-cutout collage and full HyperFrames workflows are not implemented.
+
+```motion-studio
+transition: wipeleft
+motion: zoom-out
+textAnimation: fade-up
+```
+
+Keys and values are listed in `src/plan.js`. Tests: `node --test test/plan.test.js` (set `FFMPEG_PATH` to an FFmpeg with `drawtext` on Linux).
 
 ## Optional AI APIs
 
-In AI Chat, open **Hub AI / Setelan**, enter a provider model ID and API key, and save. The app supports OpenAI, Anthropic, and Gemini API endpoints. API credentials are encrypted with Electron safe storage on Windows. A normal ChatGPT, Claude, or Google account login is not itself an API key. Provider API use can be billed or rate limited under each provider's terms; free access and reset windows are not guaranteed by this app.
+Open **API Monitor**, paste an API key, fetch the model list, pick a model and test. The app supports OpenAI, Anthropic, and Gemini API endpoints. API credentials are encrypted with Electron safe storage on Windows. A normal ChatGPT, Claude, or Google account login is not itself an API key. Provider API use can be billed or rate limited under each provider's terms.
 
-You can send a prompt to one selected provider or check **Kirim ke semua API yang sudah disetel sekaligus** to compare up to three. Each response can suggest an implemented preset; click its own Apply button to save a numbered revision and render locally. The app counts request and token usage returned by the API. It does not know authoritative remaining quota or reset date, so use each provider's dashboard. Cloud requests include prompt/history, project summary, and up to three selected skill text files; source photos, audio, and video are not uploaded by this feature.
+With a configured provider, the Arahan panel can send your instruction and any number of selected skills (they share one size budget) and applies the returned render settings. The app counts request and token usage returned by the API. It does not know authoritative remaining quota or reset date, so use each provider's dashboard. Cloud requests include prompt/history, project summary, and up to three selected skill text files; source photos, audio, and video are not uploaded by this feature.
 
 ## Local files
 
