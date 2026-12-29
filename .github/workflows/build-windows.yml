@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build portable executable
+      - name: Build single-file Windows installer
         run: npm run dist:win
 
       - name: Upload Windows installer

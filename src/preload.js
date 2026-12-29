@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('motionStudio', {
   setProjectStatus: (id, status) => ipcRenderer.invoke('project:set-status', id, status),
   applyRevision: (project, summary) => ipcRenderer.invoke('project:apply-revision', project, summary),
   importMedia: kind => ipcRenderer.invoke('media:import', kind),
+  analyzeAudioBeats: projectId => ipcRenderer.invoke('audio:analyze-beats', projectId),
   exportMp4: project => ipcRenderer.invoke('export:mp4', project),
   cancelExport: () => ipcRenderer.invoke('export:cancel'),
   importSkill: () => ipcRenderer.invoke('skill:import'),
@@ -22,6 +23,8 @@ contextBridge.exposeInMainWorld('motionStudio', {
   aiChat: input => ipcRenderer.invoke('ai:chat', input),
   testAiProvider: providerId => ipcRenderer.invoke('ai:test', providerId),
   openUpdates: () => ipcRenderer.invoke('updates:open'),
+  checkUpdates: () => ipcRenderer.invoke('updates:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updates:download'),
   deleteSelected: ids => ipcRenderer.invoke('project:delete-selected', ids),
   fileUrl: file => pathToFileURL(file).href,
   onExportProgress: callback => {

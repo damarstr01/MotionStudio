@@ -13,5 +13,5 @@
     "aspectRatio": "1:1",
     "fps": 30
   },
-  "notes": "This preset captures the local subset supported by Motion Studio MVP. Word-level lyric timing, paper cutouts, adaptive camera travel, and the complete skill workflow are not yet implemented."
+  "notes": "This preset uses the local subset: photo slideshow, centered zoom, fades, optional caption, and audio. Word-level lyric timing, paper cutouts, adaptive camera travel, and the complete skill workflow are not implemented. Beat-based photo timing is available as a separate effect option."
 }

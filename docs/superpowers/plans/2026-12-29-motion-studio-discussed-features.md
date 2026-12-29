@@ -62,7 +62,7 @@
 **Files:** `presets/*.json`, `src/main.js`, `src/renderer.js`, `README.md`
 
 - [x] Keep recursive SKILL.md discovery and let the user inspect skill instructions in the catalog.
-- [ ] Add explicit local mappings for the discussed lyric collage, no-sideways, beat-sync, and typography workflows. Lyric collage and no-sideways have explicit local subsets; beat-sync and animated typography are clearly identified as unsupported until their render behavior is implemented.
+- [x] Add explicit local mappings for the discussed lyric collage, no-sideways, beat-sync, and typography workflows. Beat-sync adjusts photo duration to the analyzed tempo; caption typography supports static and fade-up motion. Per-word lyric animation remains unsupported.
 - [x] Display supported and unsupported requirements in the preset definitions and skill catalog.
 - [x] Never imply that merely copying a skill makes its full workflow run.
 
@@ -80,6 +80,6 @@
 **Files:** `.github/workflows/build-windows.yml`, `README.md`
 
 - [x] Include the skill/preset data needed by the packaged app.
-- [x] Build the unpacked Windows app in GitHub Actions and upload a downloadable artifact.
+- [x] Build a single-file Windows installer in GitHub Actions, upload it as an artifact, and publish or replace the public rolling Release automatically.
 - [x] Document how to get the updated EXE and where local projects, revisions, and API settings live.
 

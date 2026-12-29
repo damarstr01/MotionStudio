@@ -6,6 +6,7 @@ const os = require('node:os');
 
 const APP_DIR = 'MotionStudio';
 const UPDATES_URL = 'https://github.com/damarstr01/MotionStudio/releases/tag/latest';
+const UPDATES_API_URL = 'https://api.github.com/repos/damarstr01/MotionStudio/releases/tags/latest';
 const projectsDir = () => path.join(app.getPath('userData'), APP_DIR, 'Projects');
 const skillRoots = () => [path.join(__dirname, '..', 'skills'), path.join(__dirname, '..', 'skill')];
 const aiSettingsFile = () => path.join(app.getPath('userData'), APP_DIR, 'ai-settings.json');
@@ -85,6 +86,114 @@ ipcMain.handle('updates:open', async () => {
   return true;
 });
 
+async function readBuildInfo() {
+  try { return JSON.parse(await fs.readFile(path.join(app.getAppPath(), 'build-info.json'), 'utf8')); }
+  catch { return { version: app.getVersion(), commit: 'development' }; }
+}
+
+ipcMain.handle('updates:check', async () => {
+  const response = await fetch(UPDATES_API_URL, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Motion-Studio-Desktop' },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (response.status === 404) return { available: false, status: 'no-release' };
+  if (!response.ok) throw new Error(`GitHub mengembalikan HTTP ${response.status}.`);
+  const release = await response.json();
+  const releaseCommit = release.body?.match(/Source commit:\s*`?([a-f0-9]{7,40})`?/i)?.[1] || '';
+  const current = await readBuildInfo();
+  const asset = (release.assets || []).find(item => item.name === 'MotionStudio-Setup.exe');
+  if (!releaseCommit) return { available: false, status: 'release-version-missing', releaseUrl: release.html_url };
+  let isNewer = !current.commit || current.commit === 'development';
+  if (!isNewer && current.commit !== releaseCommit) {
+    const comparisonResponse = await fetch(`https://api.github.com/repos/damarstr01/MotionStudio/compare/${current.commit}...${releaseCommit}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Motion-Studio-Desktop' },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!comparisonResponse.ok) throw new Error(`Pemeriksaan versi gagal (HTTP ${comparisonResponse.status}).`);
+    const comparison = await comparisonResponse.json();
+    isNewer = comparison.status === 'ahead';
+  }
+  return {
+    available: Boolean(asset) && isNewer,
+    status: 'ok',
+    currentVersion: current.version || app.getVersion(),
+    currentCommit: current.commit,
+    latestCommit: releaseCommit,
+    releaseName: release.name || 'Motion Studio update',
+    releaseUrl: release.html_url || UPDATES_URL,
+    assetAvailable: Boolean(asset)
+  };
+});
+
+ipcMain.handle('updates:download', async () => {
+  const response = await fetch(UPDATES_API_URL, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Motion-Studio-Desktop' },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error(`Release terbaru tidak bisa dibuka (HTTP ${response.status}).`);
+  const release = await response.json();
+  const asset = (release.assets || []).find(item => item.name === 'MotionStudio-Setup.exe');
+  if (!asset?.browser_download_url) throw new Error('Installer belum tersedia di Release latest.');
+  await shell.openExternal(asset.browser_download_url);
+  return true;
+});
+
+ipcMain.handle('audio:analyze-beats', async (_event, projectId) => {
+  const audio = currentProject?.id === projectId ? currentProject.assets?.find(asset => asset.kind === 'audio' && asset.path) : null;
+  if (!audio) throw new Error('Pilih lagu di panel Audio sebelum analisis beat.');
+  const pcm = await new Promise((resolve, reject) => {
+    const child = spawn(require('ffmpeg-static'), ['-v', 'error', '-i', audio.path, '-vn', '-ac', '1', '-ar', '11025', '-f', 's16le', 'pipe:1'], { windowsHide: true });
+    const chunks = [];
+    let size = 0;
+    let errorText = '';
+    child.stdout.on('data', chunk => {
+      size += chunk.length;
+      if (size > 64 * 1024 * 1024) { child.kill(); reject(new Error('Lagu terlalu panjang untuk dianalisis.')); return; }
+      chunks.push(chunk);
+    });
+    child.stderr.on('data', chunk => { errorText = (errorText + chunk.toString()).slice(-1000); });
+    child.on('error', reject);
+    child.on('close', code => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(errorText || 'FFmpeg gagal membaca lagu.')));
+  });
+  const sampleRate = 11025;
+  const windowSamples = 551;
+  const count = Math.floor(pcm.length / 2 / windowSamples);
+  if (count < 120) throw new Error('Lagu terlalu pendek untuk analisis beat.');
+  const energy = new Float64Array(count);
+  for (let window = 0; window < count; window++) {
+    let sum = 0;
+    const start = window * windowSamples;
+    for (let i = 0; i < windowSamples; i++) {
+      const value = pcm.readInt16LE((start + i) * 2) / 32768;
+      sum += value * value;
+    }
+    energy[window] = Math.sqrt(sum / windowSamples);
+  }
+  const onset = new Float64Array(count);
+  for (let i = 1; i < count; i++) onset[i] = Math.max(0, energy[i] - energy[i - 1]);
+  const secondsPerWindow = windowSamples / sampleRate;
+  const minLag = Math.max(1, Math.round(60 / 180 / secondsPerWindow));
+  const maxLag = Math.min(Math.round(60 / 60 / secondsPerWindow), Math.floor(count / 3));
+  let bestLag = minLag;
+  let bestScore = -Infinity;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let score = 0;
+    let normA = 0;
+    let normB = 0;
+    for (let i = lag; i < count; i++) {
+      const a = onset[i];
+      const b = onset[i - lag];
+      score += a * b;
+      normA += a * a;
+      normB += b * b;
+    }
+    const normalized = score / Math.sqrt((normA * normB) || 1);
+    if (normalized > bestScore) { bestScore = normalized; bestLag = lag; }
+  }
+  const beatInterval = bestLag * secondsPerWindow;
+  return { bpm: Math.round(60 / beatInterval), beatInterval, confidence: Math.max(0, Math.min(1, bestScore)), duration: count * secondsPerWindow };
+});
+
 ipcMain.handle('project:new', async () => {
   currentProject = await saveProject(freshProject());
   return currentProject;
@@ -153,7 +262,8 @@ ipcMain.handle('skill:import', async () => {
   const body = await fs.readFile(source, 'utf8');
   const name = body.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] || path.basename(path.dirname(source));
   const description = body.match(/^description:\s*["']?(.+?)["']?\s*$/m)?.[1] || 'Skill lokal diimpor';
-  return { name: name.trim(), description: description.trim(), sourcePath: source, supported: false };
+  const id = `project-skill-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`;
+  return { id, relativePath: `project:${id}`, name: name.trim(), description: description.trim(), sourcePath: source, content: body.slice(0, 12000), supported: false };
 });
 
 async function findSkillFiles(folder, relative = '') {
@@ -335,11 +445,13 @@ ipcMain.handle('ai:chat', async (_event, input) => {
   const history = (Array.isArray(input?.history) ? input.history : []).filter(item => ['local', 'ai'].includes(item.role) && item.text).slice(-12);
   const historyText = history.map(item => `${item.role === 'ai' ? 'Assistant' : 'User'}: ${String(item.text).slice(0, 4000)}`).join('\n');
   const project = input?.project || {};
-  const projectText = `\nPROJECT: ${String(project.name || '').slice(0, 100)}; preset=${String(project.preset || '')}; status=${String(project.status || '')}; assets=${(project.assets || []).slice(0, 40).map(asset => `${asset.kind}:${String(asset.name).slice(0, 100)}`).join(', ')}`;
+  const projectText = `\nPROJECT: ${String(project.name || '').slice(0, 100)}; preset=${String(project.preset || '')}; status=${String(project.status || '')}; effect instruction=${String(project.effectInstruction || '').slice(0, 3000)}; assets=${(project.assets || []).slice(0, 40).map(asset => `${asset.kind}:${String(asset.name).slice(0, 100)}`).join(', ')}`;
   const selected = [...new Set(Array.isArray(input?.skillPaths) ? input.skillPaths : [])].slice(0, 3);
   const skillText = [];
   for (const skillPath of selected) {
-    const content = await getSkillText(skillPath);
+    const customContent = input?.skillNotes && typeof input.skillNotes[skillPath] === 'string' ? input.skillNotes[skillPath] : '';
+    const importedContent = (project.skills || []).find(skill => skill.relativePath === skillPath)?.content || '';
+    const content = (customContent || importedContent || await getSkillText(skillPath)).slice(0, 12000);
     if (content) skillText.push(`\nSKILL REFERENCE (${skillPath}):\n${content}`);
   }
   const instructions = 'You are Motion Studio, an assistant for a local motion-graphics video editor. Do not execute code or claim that you changed files. Propose only one supported preset: lyric-collage, zoom-fade, no-sideways, or null if the request needs features not implemented. Return only valid JSON with fields reply (short Indonesian explanation), preset (one enum or null), and summary (short revision title). Ask for clarification in reply if needed; set preset null in that case.';
@@ -487,7 +599,10 @@ async function renderProject(project, output) {
     const captionFile = path.join(project.folder, 'export-caption.txt');
     await fs.writeFile(captionFile, project.caption, 'utf8');
     const captionPath = captionFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-    filters.push(`[${current}]drawtext=textfile='${captionPath}':font='Segoe UI':fontcolor=white:fontsize=54:shadowcolor=black@0.7:shadowx=2:shadowy=2:x=(w-text_w)/2:y=h*0.76[vfinal]`);
+    const captionMotion = project.captionAnimation === 'fade-up'
+      ? ":alpha='min(t/0.55\\,1)':y='h*0.76+60*(1-min(t/0.55\\,1))'"
+      : ':y=h*0.76';
+    filters.push(`[${current}]drawtext=textfile='${captionPath}':font='Segoe UI':fontcolor=white:fontsize=54:shadowcolor=black@0.7:shadowx=2:shadowy=2:x=(w-text_w)/2${captionMotion}[vfinal]`);
     current = 'vfinal';
   }
   if (audio) {

@@ -7,9 +7,18 @@ let activeKind = 'photo';
 let selectedAssetId = null;
 let selectedProjectIds = new Set();
 let projectStatusFilter = 'all';
+let timelineZoom = 1;
 let localChatMessages = [];
 let pendingProposal = null;
 let aiSettingsCache = { providers: [] };
+let activeSkillPath = null;
+let queuedChatPrompt = '';
+let queuedChatSkillPath = '';
+const AI_PROVIDER_FALLBACKS = [
+  { id: 'openai', label: 'OpenAI / ChatGPT API', dashboard: 'https://platform.openai.com/api-keys' },
+  { id: 'anthropic', label: 'Anthropic / Claude API', dashboard: 'https://console.anthropic.com/settings/keys' },
+  { id: 'gemini', label: 'Google Gemini API', dashboard: 'https://aistudio.google.com/app/apikey' }
+];
 let playing = false;
 let playStart = 0;
 let elapsedAtStart = 0;
@@ -59,6 +68,49 @@ function renderChatMessages() {
     ? `<button data-apply-proposal="${index}" class="button primary proposal-button">Terapkan saran ${escapeHtml(message.providerLabel || 'lokal')} & buat revisi</button>`
     : `<div class="chat-bubble ${message.role}">${escapeHtml(message.text)}</div>`).join('');
   $$('[data-apply-proposal]').forEach(button => button.addEventListener('click', () => applyLocalProposal(Number(button.dataset.applyProposal))));
+}
+function fallbackAiSettings() {
+  return { activeProvider: 'gemini', providers: AI_PROVIDER_FALLBACKS.map(provider => ({ ...provider, model: '', configured: false, usage: { requests: 0, inputTokens: 0, outputTokens: 0 } })) };
+}
+function renderAiProviderControls(settings) {
+  aiSettingsCache = settings;
+  const select = $('#aiActiveProvider');
+  const forms = $('#aiProviderForms');
+  if (!select || !forms) return;
+  const providers = Array.isArray(settings.providers) && settings.providers.length ? settings.providers : fallbackAiSettings().providers;
+  select.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}${provider.configured ? ' · siap' : ' · belum disetel'}</option>`).join('');
+  select.value = providers.some(provider => provider.id === settings.activeProvider) ? settings.activeProvider : providers[0].id;
+  forms.innerHTML = providers.map(provider => `<div class="ai-provider-card"><b>${escapeHtml(provider.label)}</b><label class="prop-label">Model ID</label><input id="model-${provider.id}" class="prop-input" value="${escapeHtml(provider.model || '')}" placeholder="isi ID model dari dashboard"><label class="prop-label">API key <small>(kosongkan untuk mempertahankan key tersimpan)</small></label><input id="key-${provider.id}" class="prop-input" type="password" autocomplete="new-password" placeholder="${provider.configured ? 'Sudah tersimpan' : 'tempel API key'}"><label class="ai-clear-key"><input id="clear-${provider.id}" type="checkbox"> Hapus key tersimpan</label><div class="ai-usage-line">${provider.usage?.requests || 0} request · ${provider.usage?.inputTokens || 0} masuk / ${provider.usage?.outputTokens || 0} keluar · kuota tersisa cek dashboard</div><button class="small-button" data-test-provider="${provider.id}">Tes API (pakai token)</button> <button class="small-button" data-dashboard="${provider.id}">Buka dashboard key</button></div>`).join('');
+  $('#aiUsage').textContent = 'Token dihitung dari respons API. Sisa kuota dan tanggal reset dicek di dashboard penyedia.';
+  $$('[data-dashboard]').forEach(button => button.addEventListener('click', () => api.openAiDashboard(button.dataset.dashboard)));
+  $$('[data-test-provider]').forEach(button => button.addEventListener('click', async () => {
+    try {
+      await api.saveAiSettings({ activeProvider: select.value, providers: Object.fromEntries(providers.map(provider => ({ ...provider, model: $(`#model-${provider.id}`)?.value || provider.model || '', apiKey: $(`#key-${provider.id}`)?.value || '', clearKey: $(`#clear-${provider.id}`)?.checked || false })).map(provider => [provider.id, provider])) });
+      const result = await api.testAiProvider(button.dataset.testProvider);
+      await loadAiPanelSettings();
+      showToast(`API tersambung. Tes memakai ${result.usage.inputTokens + result.usage.outputTokens} token total terhitung.`);
+    } catch (error) { showToast(`Tes API gagal: ${error.message}`); }
+  }));
+}
+async function loadAiPanelSettings() {
+  try { renderAiProviderControls(await api.getAiSettings()); }
+  catch (error) {
+    renderAiProviderControls(fallbackAiSettings());
+    $('#aiUsage').textContent = `Hub API belum bisa membaca setelan: ${error.message}. Kolom key/model tetap bisa diisi.`;
+  }
+}
+function showSkillEditor(path, title, content) {
+  activeSkillPath = path;
+  const editor = $('#skillEditor');
+  if (!editor) return;
+  editor.innerHTML = `<div class="skill-editor-head"><b>${escapeHtml(title)}</b><small>${escapeHtml(path)}</small></div><label class="prop-label">Instruksi skill untuk proyek ini</label><textarea id="skillInstructionInput" class="prop-input skill-editor-input" rows="12" spellcheck="false"></textarea><button id="saveSkillInstruction" class="button primary" style="width:100%">Simpan instruksi ke proyek</button><button id="useSkillInChat" class="button ghost" style="width:100%;margin-top:7px">Pilih skill ini di AI Chat</button><div class="prop-note">Perubahan ini disimpan khusus di proyek ini. File skill sumber tidak diubah.</div>`;
+  $('#skillInstructionInput').value = String(content || '');
+  $('#saveSkillInstruction').addEventListener('click', async () => {
+    project.skillNotes = { ...(project.skillNotes || {}), [path]: $('#skillInstructionInput').value };
+    await saveQuietly();
+    showToast('Instruksi skill tersimpan di proyek.');
+  });
+  $('#useSkillInChat').addEventListener('click', () => { queuedChatSkillPath = path; choosePanel('chat'); });
 }
 async function applyLocalProposal(index) {
   const action = Number.isInteger(index) ? localChatMessages[index] : null;
@@ -112,6 +164,7 @@ function choosePanel(name) {
 }
 function renderPanel() {
   const host = $('#panelContent');
+  host.classList.toggle('chat-panel-content', activePanel === 'chat');
   if (activePanel === 'media' || activePanel === 'audio') {
     $$('#mediaTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.kind === activeKind));
     const list = assets(activeKind);
@@ -126,9 +179,30 @@ function renderPanel() {
     }
     return;
   }
-  if (activePanel === 'skills' || activePanel === 'effects') {
-    host.innerHTML = `<div class="prop-note">Preset lokal berjalan tanpa API. Skill dibaca dari folder <b>skills/**/SKILL.md</b>, seperti katalog skill Claude.</div><button class="preset-button ${project.preset==='lyric-collage'?'active':''}" data-preset="lyric-collage"><b>Lyric Collage</b><span>Kolase foto dan teks dari skill Internlab</span></button><button class="preset-button ${project.preset==='zoom-fade'?'active':''}" data-preset="zoom-fade"><b>Zoom + Fade</b><span>Zoom pelan, perpindahan fade dari tengah</span></button><button class="preset-button ${project.preset==='no-sideways'?'active':''}" data-preset="no-sideways"><b>No Sideways</b><span>Tidak memakai gerakan ke samping</span></button><div class="skill-catalog-heading"><b>Skill terdeteksi</b><button id="refreshSkills" class="small-button" title="Pindai ulang">↻</button></div><div id="skillCatalog" class="skill-catalog"></div><button id="importSkill" class="button ghost" style="width:100%;margin-top:10px">＋ Impor SKILL.md dari lokasi lain</button><div id="skillList"></div>`;
-    $$('[data-preset]').forEach(b => b.addEventListener('click', () => { project.preset = b.dataset.preset; renderAll(); saveQuietly(); showToast('Preset lokal diterapkan.'); }));
+  if (activePanel === 'effects') {
+    host.innerHTML = `<label class="prop-label">Instruksi efek untuk proyek ini</label><textarea id="effectInstructionInput" class="prop-input" rows="4" placeholder="Contoh: transisi fade lembut, jangan geser ke samping">${escapeHtml(project.effectInstruction || '')}</textarea><button id="saveEffectInstruction" class="button primary" style="width:100%;margin:0 0 7px">Simpan instruksi efek</button><button id="sendEffectToChat" class="button ghost" style="width:100%;margin-bottom:12px">Kirim instruksi ke AI Chat</button><div class="beat-sync-card"><label class="ai-clear-key"><input id="syncToMusic" type="checkbox" ${project.export?.syncToMusic?'checked':''}> Ikat durasi foto ke beat lagu</label><label class="prop-label">Beat per foto</label><select id="beatsPerPhoto" class="prop-select"><option value="1">1 beat</option><option value="2">2 beat</option><option value="4">4 beat</option></select><button id="analyzeBeats" class="button ghost" style="width:100%">Analisis tempo lagu</button><div id="beatResult" class="prop-note">${project.audioAnalysis?`Terakhir: ${Math.round(project.audioAnalysis.bpm)} BPM · ${Number(project.export?.secondsPerPhoto||0).toFixed(2)} detik/foto`: 'Impor lagu, lalu analisis tempo.'}</div></div><div class="prop-note">Instruksi tersimpan bersama proyek dan bisa dikirim ke AI. Render lokal menjalankan preset yang tersedia di bawah.</div><div class="skill-catalog-heading"><b>Preset render lokal</b></div><button class="preset-button ${project.preset==='lyric-collage'?'active':''}" data-preset="lyric-collage"><b>Lyric Collage</b><span>Foto, caption sederhana, fade</span></button><button class="preset-button ${project.preset==='zoom-fade'?'active':''}" data-preset="zoom-fade"><b>Zoom + Fade</b><span>Zoom tengah, perpindahan fade</span></button><button class="preset-button ${project.preset==='no-sideways'?'active':''}" data-preset="no-sideways"><b>No Sideways</b><span>Tidak ada gerak kamera ke samping</span></button>`;
+    $('#saveEffectInstruction').addEventListener('click', async () => { project.effectInstruction = $('#effectInstructionInput').value; await saveQuietly(); showToast('Instruksi efek tersimpan di proyek.'); });
+    $('#sendEffectToChat').addEventListener('click', () => { queuedChatPrompt = $('#effectInstructionInput').value.trim(); project.effectInstruction = queuedChatPrompt; saveQuietly(); choosePanel('chat'); });
+    $('#beatsPerPhoto').value = String(project.export?.beatsPerPhoto || 2);
+    $('#syncToMusic').addEventListener('change', async event => { project.export.syncToMusic = event.target.checked; if (event.target.checked && project.audioAnalysis) applyBeatDuration(); await saveQuietly(); });
+    $('#beatsPerPhoto').addEventListener('change', async () => { if ($('#syncToMusic').checked && project.audioAnalysis) applyBeatDuration(); await saveQuietly(); });
+    $('#analyzeBeats').addEventListener('click', async event => {
+      const button = event.currentTarget; button.disabled = true; button.textContent = 'Menganalisis audio…';
+      try {
+        project.audioAnalysis = await api.analyzeAudioBeats(project.id);
+        project.export.beatsPerPhoto = Number($('#beatsPerPhoto').value) || 2;
+        $('#syncToMusic').checked = true; project.export.syncToMusic = true;
+        applyBeatDuration(); await saveQuietly();
+        $('#beatResult').textContent = `${Math.round(project.audioAnalysis.bpm)} BPM · ${project.export.secondsPerPhoto.toFixed(2)} detik/foto (${project.export.beatsPerPhoto} beat)`;
+        showToast('Durasi foto disinkronkan ke tempo lagu.');
+      } catch (error) { showToast(`Analisis beat gagal: ${error.message}`); }
+      finally { button.disabled = false; button.textContent = 'Analisis tempo lagu'; }
+    });
+    $$('[data-preset]').forEach(button => button.addEventListener('click', async () => { project.preset = button.dataset.preset; await saveQuietly(); renderAll(); showToast('Preset lokal diterapkan.'); }));
+    return;
+  }
+  if (activePanel === 'skills') {
+    host.innerHTML = `<div class="prop-note">Skill bisa dipindai bertingkat, dibaca, lalu instruksinya disalin dan diedit untuk proyek ini. File sumber skill tidak ditimpa.</div><div class="skill-catalog-heading"><b>Skill terdeteksi</b><button id="refreshSkills" class="small-button" title="Pindai ulang">↻</button></div><div id="skillCatalog" class="skill-catalog"></div><button id="importSkill" class="button ghost" style="width:100%;margin-top:10px">＋ Impor SKILL.md dari lokasi lain</button><div id="skillList"></div><div id="skillEditor" class="skill-editor"><div class="prop-note">Pilih skill di atas untuk membuka editor instruksi.</div></div>`;
     const loadSkillCatalog = async () => {
       const list = $('#skillCatalog'); if (!list) return;
       list.innerHTML = '<div class="prop-note">Memindai folder skill…</div>';
@@ -140,7 +214,7 @@ function renderPanel() {
           : '<div class="media-empty">Belum ada SKILL.md. Tambahkan ke skills/nama-skill/SKILL.md.</div>';
         $$('[data-read-skill]').forEach(button=>button.addEventListener('click',async()=>{
           const skill=skills[Number(button.dataset.readSkill)];
-          try { const text=await api.readSkill(skill.relativePath); alert(`${skill.name}\n\n${text.slice(0,12000)}`); }
+          try { const text=await api.readSkill(skill.relativePath); showSkillEditor(skill.relativePath,skill.name,project.skillNotes?.[skill.relativePath] ?? text); }
           catch(error) { showToast(`Skill gagal dibaca: ${error.message}`); }
         }));
       } catch (error) { if ($('#skillCatalog')) list.innerHTML = `<div class="media-empty">Katalog skill gagal dibaca: ${escapeHtml(error.message)}</div>`; }
@@ -153,42 +227,36 @@ function renderPanel() {
       project.skills = [...(project.skills || []), skill];
       await saveQuietly(); renderPanel(); showToast(`${skill.name} masuk daftar impor proyek.`);
     });
-    if (project.skills?.length) $('#skillList').innerHTML = `<div class="prop-label" style="margin-top:14px">Impor manual proyek</div>` + project.skills.map(s => `<div class="list-row"><span>◇</span><span class="row-name">${escapeHtml(s.name)} · perlu pemetaan preset</span></div>`).join('');
+    if (project.skills?.length) {
+      $('#skillList').innerHTML = `<div class="prop-label" style="margin-top:14px">Skill tersimpan di proyek</div>` + project.skills.map((skill,index) => `<button class="saved-skill-button" data-project-skill="${index}">◇  ${escapeHtml(skill.name)} <small>· buka editor</small></button>`).join('');
+      $$('[data-project-skill]').forEach(button => button.addEventListener('click', () => {
+        const skill = project.skills[Number(button.dataset.projectSkill)];
+        const key = skill.relativePath || skill.id || `project-skill-${button.dataset.projectSkill}`;
+        showSkillEditor(key, skill.name, project.skillNotes?.[key] ?? skill.content ?? 'Instruksi skill belum tersedia. Ketik instruksi lokal untuk skill ini.');
+      }));
+    }
     return;
   }
   if (activePanel === 'text') {
-    host.innerHTML = `<label class="prop-label">Teks pada video</label><textarea id="captionInput" class="prop-input" rows="4" placeholder="Ketik teks yang ingin tampil di video">${escapeHtml(project.caption || '')}</textarea><div class="prop-note">Teks ini tampil di bagian bawah video selama durasi klip. Penempatan lirik per kata dan animasi per karakter belum tersedia pada versi awal.</div><button id="saveCaption" class="button primary" style="margin-top:12px">Terapkan teks</button>`;
-    $('#saveCaption').addEventListener('click', () => { project.caption = $('#captionInput').value; renderAll(); saveQuietly(); showToast('Teks diperbarui.'); });
+    host.innerHTML = `<label class="prop-label">Teks pada video</label><textarea id="captionInput" class="prop-input" rows="4" placeholder="Ketik teks yang ingin tampil di video">${escapeHtml(project.caption || '')}</textarea><label class="prop-label">Animasi caption</label><select id="captionAnimation" class="prop-select"><option value="static">Diam</option><option value="fade-up">Fade masuk dari bawah</option></select><div class="prop-note">Fade-up diterapkan di preview dan render MP4. Animasi lirik per kata masih belum didukung.</div><button id="saveCaption" class="button primary" style="margin-top:12px">Terapkan teks & animasi</button>`;
+    $('#captionAnimation').value = project.captionAnimation || 'static';
+    $('#saveCaption').addEventListener('click', async () => { project.caption = $('#captionInput').value; project.captionAnimation = $('#captionAnimation').value; await saveQuietly(); renderAll(); showToast('Teks dan animasi diterapkan.'); });
     return;
   }
   if (activePanel === 'chat') {
-    host.innerHTML = `<div class="ai-toolbar"><select id="aiMode" class="prop-select" aria-label="Mode chat"><option value="local">Lokal / manual · tanpa API</option><option value="api">AI cloud · pakai token</option></select><select id="aiActiveProvider" class="prop-select" aria-label="Penyedia AI"></select><button id="toggleAiSettings" class="small-button">API / Setelan</button></div><label class="ai-broadcast"><input id="aiBroadcast" type="checkbox"> Kirim ke semua API yang sudah disetel sekaligus</label><div id="aiSettings" class="ai-settings hidden"><div class="prop-note">AI cloud mengirim instruksi teks, ringkasan proyek, dan skill yang kamu pilih ke penyedia terpilih. Foto, lagu, dan video tidak dikirim. API key disimpan terenkripsi di Windows. Akun ChatGPT/Claude/Gemini biasa tidak otomatis menjadi API key.</div><div id="aiProviderForms"></div><button id="saveAiSettings" class="button primary" style="width:100%;margin-top:8px">Simpan setelan API</button><div id="aiUsage" class="prop-note" style="margin-top:8px"></div></div><div class="skill-pick"><label class="prop-label">Pakai skill untuk permintaan ini (opsional, maks 3)</label><select id="aiSkillSelect" class="prop-select" multiple size="3"></select></div><div class="chat-bubble local">Mode lokal tidak memakai token. Mode AI cloud mengirim teks permintaan ke penyedia API terpilih dan menghitung token dari respons. Kuota sisa dicek di dashboard penyedia.</div><div id="chatLog" class="chat-thread"></div><div class="chat-compose"><input id="localCommand" class="prop-input" placeholder="contoh: lirik masuk lembut, jangan geser ke samping"><button id="sendLocal" class="button primary">Kirim</button></div>`;
+    host.innerHTML = `<div class="ai-toolbar"><select id="aiMode" class="prop-select" aria-label="Mode chat"><option value="local">Lokal / manual · tanpa API</option><option value="api">AI cloud · pakai token</option></select><select id="aiActiveProvider" class="prop-select" aria-label="Pilih OpenAI, Claude, atau Gemini"></select><button id="toggleAiSettings" class="small-button" aria-expanded="false">Hub AI / Setelan</button></div><label class="ai-broadcast"><input id="aiBroadcast" type="checkbox"> Kirim ke semua API yang sudah disetel sekaligus</label><div id="aiSettings" class="ai-settings hidden"><div class="prop-note">Pilih penyedia, isi model ID dan API key. Foto, lagu, dan video tidak dikirim ke cloud.</div><div id="aiProviderForms"></div><button id="saveAiSettings" class="button primary" style="width:100%;margin-top:8px">Simpan semua setelan API</button><div id="aiUsage" class="prop-note" style="margin-top:8px"></div></div><div class="skill-pick"><label class="prop-label">Pakai skill untuk permintaan ini (opsional, maks 3)</label><select id="aiSkillSelect" class="prop-select" multiple size="3"></select></div><div class="chat-bubble local">Mode lokal tidak memakai token. Mode AI cloud memakai API key masing-masing penyedia.</div><div id="chatLog" class="chat-thread"></div><div class="chat-compose"><input id="localCommand" class="prop-input" placeholder="Ketik instruksi untuk AI atau preset lokal"><button id="sendLocal" class="button primary">Kirim</button></div>`;
     renderChatMessages();
-    const loadAiPanel = async () => {
-      const select=$('#aiActiveProvider'); if(!select)return;
-      try {
-        const settings=await api.getAiSettings(); aiSettingsCache=settings;
-        if(!$('#aiActiveProvider'))return;
-        select.innerHTML=settings.providers.map(p=>`<option value="${p.id}">${escapeHtml(p.label)}${p.configured?' · siap':' · belum disetel'}</option>`).join('');
-        select.value=settings.activeProvider;
-        $('#aiProviderForms').innerHTML=settings.providers.map(p=>`<div class="ai-provider-card"><b>${escapeHtml(p.label)}</b><label class="prop-label">Model ID</label><input id="model-${p.id}" class="prop-input" value="${escapeHtml(p.model)}" placeholder="isi ID model dari dashboard"><label class="prop-label">API key <small>(kosongkan untuk mempertahankan key tersimpan)</small></label><input id="key-${p.id}" class="prop-input" type="password" autocomplete="new-password" placeholder="${p.configured?'Sudah tersimpan':'tempel API key'}"><label class="ai-clear-key"><input id="clear-${p.id}" type="checkbox"> Hapus key tersimpan</label><div class="ai-usage-line">${p.usage.requests||0} request · ${p.usage.inputTokens||0} masuk / ${p.usage.outputTokens||0} keluar · kuota tersisa ditampilkan oleh penyedia</div><button class="small-button" data-test-provider="${p.id}">Tes API (pakai token)</button> <button class="small-button" data-dashboard="${p.id}">Buka dashboard key</button></div>`).join('');
-        $('#aiUsage').textContent='Token terpakai dihitung dari respons yang diterima Motion Studio. Batas dan tanggal reset resmi tidak disediakan semua API; cek dashboard tiap penyedia.';
-        $$('[data-dashboard]').forEach(button=>button.addEventListener('click',()=>api.openAiDashboard(button.dataset.dashboard)));
-        $$('[data-test-provider]').forEach(button=>button.addEventListener('click',async()=>{
-          try { const result=await api.testAiProvider(button.dataset.testProvider); await loadAiPanel(); showToast(`API tersambung. Tes memakai ${result.usage.inputTokens+result.usage.outputTokens} token total terhitung.`); }
-          catch(error) { showToast(`Tes API gagal: ${error.message}`); }
-        }));
-      } catch(error) { showToast(`Setelan AI gagal dimuat: ${error.message}`); }
-    };
-    $('#toggleAiSettings').addEventListener('click',()=>$('#aiSettings').classList.toggle('hidden'));
+    renderAiProviderControls(fallbackAiSettings());
+    $('#toggleAiSettings').addEventListener('click',()=>{const settings=$('#aiSettings');settings.classList.toggle('hidden');$('#toggleAiSettings').setAttribute('aria-expanded',String(!settings.classList.contains('hidden')));});
     $('#saveAiSettings').addEventListener('click',async()=>{
       const providers={};
-      for(const id of ['openai','anthropic','gemini'])providers[id]={model:$(`#model-${id}`).value,apiKey:$(`#key-${id}`).value,clearKey:$(`#clear-${id}`).checked};
-      try { await api.saveAiSettings({activeProvider:$('#aiActiveProvider').value,providers}); await loadAiPanel(); showToast('Setelan API disimpan terenkripsi.'); }
+      for(const provider of aiSettingsCache.providers)providers[provider.id]={model:$(`#model-${provider.id}`)?.value || '',apiKey:$(`#key-${provider.id}`)?.value || '',clearKey:$(`#clear-${provider.id}`)?.checked || false};
+      try { const settings=await api.saveAiSettings({activeProvider:$('#aiActiveProvider').value,providers}); renderAiProviderControls(settings); showToast('Setelan API tersimpan terenkripsi.'); }
       catch(error){showToast(`Setelan API gagal: ${error.message}`);}
     });
-    api.listSkills().then(skills=>{const picker=$('#aiSkillSelect');if(picker)picker.innerHTML=skills.map(s=>`<option value="${escapeHtml(s.relativePath)}">${escapeHtml(s.name)} — ${escapeHtml(s.relativePath)}</option>`).join('');});
-    loadAiPanel();
+    api.listSkills().then(skills=>{const picker=$('#aiSkillSelect');if(picker){const combined=[...skills,...(project.skills||[])];picker.innerHTML=combined.map((skill,index)=>{const path=skill.relativePath||skill.id||`project-skill-${index}`;return `<option value="${escapeHtml(path)}">${escapeHtml(skill.name)} — ${escapeHtml(path)}</option>`;}).join('');if(queuedChatSkillPath){const option=[...picker.options].find(item=>item.value===queuedChatSkillPath);if(option)option.selected=true;queuedChatSkillPath='';}}}).catch(error=>showToast(`Skill untuk chat gagal dimuat: ${error.message}`));
+    loadAiPanelSettings();
+    if(queuedChatPrompt){$('#localCommand').value=queuedChatPrompt;queuedChatPrompt='';$('#localCommand').focus();}
     const sendLocal = async () => {
       const input = $('#localCommand'); const command = input.value.trim(); if (!command) return;
       const history=[...localChatMessages.filter(message=>!message.action)];
@@ -209,7 +277,7 @@ function renderPanel() {
         renderChatMessages(); input.value=''; project.chatHistory=localChatMessages.filter(message=>!message.action); await saveQuietly();
         try {
           const providerIds=$('#aiBroadcast').checked?aiSettingsCache.providers.filter(provider=>provider.configured).map(provider=>provider.id):[$('#aiActiveProvider').value];
-          const response=await api.aiChat({providerId:$('#aiActiveProvider').value,providerIds,prompt:command,history,project:{name:project.name,preset:project.preset,status:project.status,assets:project.assets},skillPaths:[...$('#aiSkillSelect').selectedOptions].map(option=>option.value)});
+          const response=await api.aiChat({providerId:$('#aiActiveProvider').value,providerIds,prompt:command,history,project:{name:project.name,preset:project.preset,status:project.status,effectInstruction:project.effectInstruction,assets:project.assets,skills:project.skills},skillNotes:project.skillNotes||{},skillPaths:[...$('#aiSkillSelect').selectedOptions].map(option=>option.value)});
           localChatMessages.pop();
           for (const item of response.responses || []) {
             const provider=aiSettingsCache.providers.find(entry=>entry.id===item.providerId);
@@ -260,6 +328,14 @@ function renderPanel() {
     loadProjects();
   }
 }
+function applyBeatDuration() {
+  if (!project?.audioAnalysis) return;
+  const beats = Number($('#beatsPerPhoto')?.value || project.export?.beatsPerPhoto || 2);
+  project.export.beatsPerPhoto = beats;
+  project.export.secondsPerPhoto = Number((project.audioAnalysis.beatInterval * beats).toFixed(2));
+  project.export.syncToMusic = true;
+  renderTimeline(); renderPreview(); renderProperties();
+}
 function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function saveQuietly() { if (project) { project = await api.saveProject(project); $('#projectName').value = project.name; } }
 function formatGiB(bytes) { return Number.isFinite(Number(bytes)) ? `${(Number(bytes) / (1024 ** 3)).toFixed(1)} GB` : 'n/a'; }
@@ -280,6 +356,10 @@ function renderProperties() {
 function renderTimeline() {
   const photos = assets('photo'); const audio = assets('audio');
   const total = duration() || 15;
+  const timelineWidth = `${Math.round(timelineZoom * 100)}%`;
+  $('#tracks').style.width = timelineWidth;
+  $('#tracks').style.minWidth = timelineWidth;
+  $('#ruler').style.width = `calc(${timelineWidth} - 94px)`;
   $('#photoTrack').innerHTML = photos.map(a => `<div class="clip" title="${escapeHtml(a.name)}" style="flex:1">${escapeHtml(a.name)}</div>`).join('');
   $('#textTrack').innerHTML = project.caption ? `<div class="clip" style="flex:1">${escapeHtml(project.caption)}</div>` : '';
   $('#audioTrack').innerHTML = audio.map(a => `<div class="clip" style="flex:1"><div class="audio-wave"></div></div>`).join('');
@@ -295,6 +375,7 @@ function renderPreview() {
   else { image.src = fileUrl(asset.path); image.classList.add('visible'); image.classList.toggle('zooming', project.preset !== 'no-sideways'); $('#emptyPreview').classList.add('hidden'); }
   $('#previewCaption').textContent = project.caption || (asset ? 'PREVIEW VIDEO' : '');
   $('#previewCaption').style.display = project.caption || asset ? 'block' : 'none';
+  $('#previewCaption').classList.toggle('motion-fade-up', Boolean(project.caption) && project.captionAnimation === 'fade-up');
 }
 function renderTick() {
   const total = duration(); if (!total) return;
@@ -341,9 +422,24 @@ $('#exportButton').addEventListener('click', async () => {
 $('#playButton').addEventListener('click',()=>{if(!duration())return; if(playing){elapsedAtStart += (performance.now()-playStart)/1000;playing=false;$('#playButton').textContent='▶';}else{if(elapsedAtStart>=duration())elapsedAtStart=0;playStart=performance.now();playing=true;$('#playButton').textContent='Ⅱ';}});
 $('#seekBar').addEventListener('input',e=>{elapsedAtStart=duration()*Number(e.target.value)/1000;playStart=performance.now();playing=false;$('#playButton').textContent='▶';});
 $('#fitPreview').addEventListener('click',()=>showToast('Preview mengikuti rasio kotak 1:1.'));
-$('#checkUpdates').addEventListener('click',async()=>{try{await api.openUpdates();showToast('GitHub Actions terbuka. Cek run terbaru dan unduh MotionStudio-Windows jika selesai.');}catch(error){showToast(`GitHub Actions gagal dibuka: ${error.message}`);}});
-$('#zoomIn').addEventListener('click',()=>showToast('Timeline siap untuk fitur zoom lanjutan.'));
-$('#zoomOut').addEventListener('click',()=>showToast('Timeline siap untuk fitur zoom lanjutan.'));
+async function checkForAppUpdate(manual = false) {
+  const button = $('#checkUpdates');
+  if (button) button.disabled = true;
+  try {
+    const result = await api.checkUpdates();
+    if (result.available) {
+      $('#updateDialogText').textContent = `${result.releaseName} tersedia. Build terpasang ${String(result.currentCommit || '').slice(0, 7)} · build terbaru ${String(result.latestCommit || '').slice(0, 7)}.`;
+      if (!$('#updateDialog').open) $('#updateDialog').showModal();
+    } else if (manual) showToast(result.status === 'no-release' ? 'Belum ada Release terbaru yang bisa dicek.' : 'Versi terpasang sudah terbaru.');
+  } catch (error) {
+    if (manual) showToast(`Cek update gagal: ${error.message}`);
+  } finally { if (button) button.disabled = false; }
+}
+$('#checkUpdates').addEventListener('click',()=>checkForAppUpdate(true));
+$('#laterUpdate').addEventListener('click',()=>$('#updateDialog').close());
+$('#downloadUpdate').addEventListener('click',async()=>{try{await api.downloadUpdate();$('#updateDialog').close();showToast('Installer terbaru dibuka di browser. Tutup aplikasi sebelum memasang.');}catch(error){showToast(`Installer gagal dibuka: ${error.message}`);}});
+$('#zoomIn').addEventListener('click',()=>{timelineZoom=Math.min(4,timelineZoom*1.25);renderTimeline();});
+$('#zoomOut').addEventListener('click',()=>{timelineZoom=Math.max(.5,timelineZoom/1.25);renderTimeline();});
 $('#toggleDetails').addEventListener('click',()=>showToast('RAM dan ruang disk diperbarui otomatis. GPU/VRAM ditampilkan jika Windows menyediakan datanya.'));
 async function updateSystem(){
   try {
@@ -357,4 +453,4 @@ async function updateSystem(){
   } catch { $('#ramValue').textContent='n/a'; $('#diskValue').textContent='n/a'; $('#gpuValue').textContent='n/a'; $('#vramValue').textContent='n/a'; }
   setTimeout(updateSystem,10000);
 }
-(async()=>{project=await api.createProject();await updateSystem();renderAll();requestAnimationFrame(renderTick);})();
+(async()=>{project=await api.createProject();await updateSystem();renderAll();requestAnimationFrame(renderTick);setTimeout(()=>checkForAppUpdate(false),2500);})();
